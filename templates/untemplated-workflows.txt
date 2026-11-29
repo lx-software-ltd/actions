@@ -6,3 +6,7 @@ siutindei board-agent.yml
 siutindei board-merge-staging.yml
 siutindei board-promote.yml
 siutindei close-note-tag-issues.yml
+evolvesprouts zzesc.yml
+siutindei zzesc.yml
+lx-software zzesc.yml
+findingalpha zzesc.yml
