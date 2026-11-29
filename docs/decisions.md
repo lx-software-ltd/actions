@@ -58,7 +58,21 @@ Lockfile jobs are in `lint.yml` and the Semgrep job is in `security.yml`. The re
 
 Node is major version 26. Python is 3.12. Linux jobs use `ubuntu-26.04`. macOS jobs use `macos-26`.
 
-`AWS_ACCOUNT_ID` is a repository secret. Callers pass `secrets.AWS_ACCOUNT_ID` only. An action cannot read `secrets` or `vars`. The account id is not written in this repository.
+A name has one level.
+
+Organization. One value every product reads. The five are `AWS_ACCOUNT_ID` (secret), `AWS_REGION`, `CDK_BOOTSTRAP_QUALIFIER`, `CDK_PARAM_FILE`, and `APPLE_TEAM_ID`. No other name has the same value in two repositories.
+
+Environment production. A secret whose every reader declares `environment: production`. The environment allows main only.
+
+Environment staging. A secret whose every reader declares `environment: staging`. The environment needs a branch policy first.
+
+Repository secret. A job with no environment reads it, or both environments read it.
+
+Repository variable. Anything the site publishes or the client bundle contains, and other non-credential settings. This includes the Google Maps key.
+
+A CloudFormation parameter filled from the parameter file is named `CDK_PARAM_` plus the parameter name in upper snake case. The workflow maps that name into the environment, and the file holds a placeholder, `FROM_GITHUB_SECRET` or `FROM_GITHUB_VAR`, plus the same name. The file never holds the value. A client value keeps its framework prefix, `NEXT_PUBLIC_` or `VITE_`. Two stacks that share one parameter name need a distinguishing env name. findingalpha has that case for `WafWebAclArn`.
+
+`AWS_ACCOUNT_ID` is an organization secret. Callers pass `secrets.AWS_ACCOUNT_ID` only. An action cannot read `secrets` or `vars`. The account id is not written in this repository.
 
 ## Deploy
 
