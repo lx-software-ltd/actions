@@ -22,6 +22,8 @@ Nothing merges with `github.token`. A merge by that token starts no push workflo
 
 A major update stays a single pull request, unless the caller adds `major` to `update-types`. A pull request that changes a file under `.github/workflows/` stays a single pull request. The `actions-pin` group stays a single pull request: the default exclude is `lx-software-ltd/actions/*`, and `scripts/bump_pins.py` still runs on that branch before it merges.
 
+A security update omits `update-type` and records `dependency-version`. The level comes from the `from` and `to` versions in that commit. `update-types` then applies as it does for a version update. An entry whose versions cannot be read stays unclassified.
+
 This repository does not open a batch of its own. Its Dependabot updates are `github-actions`. It runs `dependabot-batch.yml` in `report` mode for the five repositories. `land` skips this repository, including when the repository list is `siblings`.
 
 The five measurements were taken on `evolvesprouts` on 2026-11-27. `findingalpha` had no pull request in class `batch`. `evolvesprouts` had three ready candidates, #2346, #2351, and #2356.

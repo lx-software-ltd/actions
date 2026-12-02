@@ -15,9 +15,9 @@ The first rule that matches wins.
 | `foreign` | The author is not `dependabot[bot]` (id `49699333`, type `Bot`), or the head repository is not the base repository. |
 | `draft` | The pull request is a draft. |
 | `edited` | A commit is not Dependabot's, or is not verified. A verified two-parent commit whose committer is `web-flow` is allowed only when its second parent is already on the default branch. That is the Update branch merge. A web-editor conflict resolution is not. |
-| `unclassified` | No Dependabot commit carries an `updated-dependencies` block, or an entry has no `update-type`. |
+| `unclassified` | No Dependabot commit carries an `updated-dependencies` block, or an entry has no `update-type` after reading the `from` and `to` versions in that commit. |
 | `excluded` | A dependency name matches `exclude-dependencies`. |
-| `level` | An entry's semver level is not in `update-types`. One major entry in a group makes the pull request `level`. |
+| `level` | An entry's semver level is not in `update-types`. A security update takes its level from the `from` and `to` versions in that commit. One major entry in a group makes the pull request `level`. |
 | `path` | A changed file matches `exclude-paths`. |
 | `running` | A required check on the head is still running, and it has not been in that state for `timeout-minutes`. |
 | `unchecked` | A required check has no run on the head, or it has been queued or in progress for at least `timeout-minutes`. A stuck check does not hold the repository. |
