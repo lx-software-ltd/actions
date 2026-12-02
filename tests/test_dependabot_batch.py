@@ -50,6 +50,41 @@ def _sha(char: str) -> str:
     return char * 40
 
 
+def _security_entry(name: str, new: str) -> str:
+    shown = f'"{name}"' if name.startswith("@") else name
+    return f"- dependency-name: {shown}\n  dependency-version: {new}\n  dependency-type: indirect\n"
+
+
+def _security_single(name: str, old: str, new: str) -> str:
+    """One security update: a Bumps line and no update-type."""
+    link = "https://example.com/package"
+    return (
+        f"chore(deps): bump {name}\n\n"
+        f"Bumps [{name}]({link}) from {old} to {new}.\n"
+        f"- [Release notes]({link}/releases)\n\n"
+        "---\n"
+        "updated-dependencies:\n"
+        f"{_security_entry(name, new)}"
+        "...\n"
+    )
+
+
+def _security_group(*specs: tuple[str, str, str]) -> str:
+    """A security group: Updates lines, and no update-type on any entry."""
+    names = " and ".join(f"[{name}](https://example.com/{name})" for name, _old, _new in specs)
+    updates = "\n\n".join(f"Updates `{name}` from {old} to {new}" for name, old, new in specs)
+    entries = "".join(_security_entry(name, new) for name, old, new in specs)
+    return (
+        "chore(deps): bump packages\n\n"
+        f"Bumps {names}. These dependencies needed to be updated together.\n\n"
+        f"{updates}\n\n"
+        "---\n"
+        "updated-dependencies:\n"
+        f"{entries}"
+        "...\n"
+    )
+
+
 def _block(*entries: tuple[str, str, str]) -> str:
     lines = ["chore(deps): bump packages", "", "---", "updated-dependencies:"]
     for name, version, update_type in entries:
@@ -562,6 +597,66 @@ class DependabotBatchTest(unittest.TestCase):
             )
         )
         self.assertEqual(batch.classify(missing_type, _config()).kind, "unclassified")
+
+    def test_security_patch_and_minor_are_batch(self) -> None:
+        patch = _pull(commits=(_commit(message=_security_single("left-pad", "11.0.4", "11.0.10")),))
+        minor = _pull(commits=(_commit(message=_security_single("left-pad", "7.0.6", "7.1.2")),))
+        group = _pull(
+            commits=(
+                _commit(
+                    message=_security_group(
+                        ("left-pad", "11.0.4", "11.0.10"),
+                        ("right-pad", "8.58.0", "8.74.0"),
+                    )
+                ),
+            )
+        )
+        scoped = _pull(commits=(_commit(message=_security_single("@scope/left-pad", "5.1.0", "5.1.1")),))
+        self.assertEqual(batch.classify(patch, _config()).kind, "batch")
+        self.assertEqual(batch.classify(minor, _config()).kind, "batch")
+        self.assertEqual(batch.classify(group, _config()).kind, "batch")
+        self.assertEqual(batch.classify(scoped, _config()).kind, "batch")
+        entries = batch.collect_entries(patch)
+        assert entries is not None
+        self.assertEqual(entries[0]["update-type"], "version-update:semver-patch")
+
+    def test_security_major_stays_level(self) -> None:
+        single = _pull(commits=(_commit(message=_security_single("left-pad", "1.2.3", "2.0.0")),))
+        numbered = _pull(commits=(_commit(message=_security_single("actions/checkout", "4", "5")),))
+        group = _pull(
+            commits=(
+                _commit(
+                    message=_security_group(
+                        ("left-pad", "1.2.3", "1.2.4"),
+                        ("right-pad", "1.9.0", "2.0.0"),
+                    )
+                ),
+            )
+        )
+        self.assertEqual(batch.classify(single, _config()).kind, "level")
+        self.assertIn("major", batch.classify(single, _config()).reason)
+        self.assertEqual(batch.classify(numbered, _config()).kind, "level")
+        self.assertEqual(batch.classify(group, _config()).kind, "level")
+
+    def test_security_without_a_readable_level_stays_unclassified(self) -> None:
+        mismatch = _security_single("left-pad", "1.2.3", "1.2.4").replace(
+            "dependency-version: 1.2.4",
+            "dependency-version: 1.2.5",
+        )
+        missing_pair = _security_group(("left-pad", "1.2.3", "1.2.4"), ("right-pad", "2.0.0", "2.1.0"))
+        missing_pair = missing_pair.replace("Updates `right-pad` from 2.0.0 to 2.1.0\n\n", "")
+        sha = _security_single("left-pad", "abcdef0", "1234567")
+        for message in (mismatch, missing_pair, sha):
+            result = batch.classify(_pull(commits=(_commit(message=message),)), _config())
+            self.assertEqual(result.kind, "unclassified")
+            self.assertEqual(result.reason, "an entry has no update-type")
+
+    def test_a_declared_update_type_wins_over_the_from_to_line(self) -> None:
+        message = (
+            "Bumps [left-pad](https://example.com/left-pad) from 1.2.3 to 1.2.4.\n\n" + _block(("left-pad", "1.2.4", MAJOR))
+        )
+        result = batch.classify(_pull(commits=(_commit(message=message),)), _config())
+        self.assertEqual(result.kind, "level")
 
     def test_class_excluded(self) -> None:
         message = _block(("lx-software-ltd/actions/sync-labels", "1.2.3", PATCH))

@@ -39,6 +39,20 @@ SIBLINGS = (
 )
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 ENTRY_KEY = re.compile(r"^[A-Za-z0-9-]+$")
+_VERSION_PAIR = re.compile(
+    r"(?:Updates|Bumps) "
+    r"(?:`(?P<tick>[^`]+)`"
+    r"|\[(?P<bracket>[^\]]+)\](?:\([^)\n]*\))?"
+    r"|(?P<plain>\S+)) "
+    r"from (?P<old>\S+) to (?P<new>\S+)"
+)
+_SEMVER = re.compile(
+    r"v?(?P<major>0|[1-9]\d*)"
+    r"(?:\.(?P<minor>0|[1-9]\d*))?"
+    r"(?:\.(?P<patch>0|[1-9]\d*))?"
+    r"(?:[-+].*)?",
+    re.IGNORECASE,
+)
 RUNNING_STATUS = {"queued", "in_progress", "pending", "waiting", "requested"}
 COMPLETED_OK = "success"
 
@@ -319,8 +333,74 @@ def is_edited(pull: Pull) -> bool:
     return False
 
 
+def _version_text(value: str) -> str:
+    text = value.strip().rstrip(".,;:")
+    if len(text) > 1 and text[0] in "vV" and text[1].isdigit():
+        return text[1:]
+    return text
+
+
+def _semver_parts(value: str) -> tuple[int, int, int] | None:
+    match = _SEMVER.fullmatch(_version_text(value))
+    if match is None:
+        return None
+    return (int(match.group("major")), int(match.group("minor") or 0), int(match.group("patch") or 0))
+
+
+def semver_level(old: str, new: str) -> str | None:
+    """patch, minor, or major. None when either side is not a semver version."""
+    old_parts = _semver_parts(old)
+    new_parts = _semver_parts(new)
+    if old_parts is None or new_parts is None:
+        return None
+    if new_parts[0] != old_parts[0]:
+        return "major"
+    if new_parts[1] != old_parts[1]:
+        return "minor"
+    return "patch"
+
+
+def _version_pairs(message: str) -> list[tuple[str, str, str]]:
+    found: list[tuple[str, str, str]] = []
+    for match in _VERSION_PAIR.finditer(message):
+        name = match.group("tick") or match.group("bracket") or match.group("plain")
+        if not name:
+            continue
+        found.append((name, _version_text(match.group("old")), _version_text(match.group("new"))))
+    return found
+
+
+def fill_missing_update_types(message: str, entries: list[dict[str, str]]) -> None:
+    """Fill update-type on a security entry from the from/to line in the same commit.
+
+    A version update already carries update-type, and that value stays. A security
+    update records dependency-version and omits update-type. One matching pair whose
+    new version equals dependency-version sets version-update:semver-*. Anything else
+    leaves the entry without update-type, so the caller rejects it.
+    """
+    pairs = _version_pairs(message)
+    for entry in entries:
+        if entry.get("update-type"):
+            continue
+        name = entry.get("dependency-name", "")
+        target = _version_text(entry.get("dependency-version", ""))
+        if not name or not target:
+            continue
+        matches = [pair for pair in pairs if pair[0] == name and pair[2] == target]
+        if len(matches) != 1:
+            continue
+        level = semver_level(matches[0][1], matches[0][2])
+        if level is None:
+            continue
+        entry["update-type"] = f"version-update:semver-{level}"
+
+
 def collect_entries(pull: Pull) -> list[dict[str, str]] | None:
-    """Entries from Dependabot commits. None when no commit carries a block."""
+    """Entries from Dependabot commits. None when no commit carries a block.
+
+    A security update omits update-type. The from/to versions in that commit fill
+    version-update:semver-patch, minor, or major when they can be read.
+    """
     found = False
     entries: list[dict[str, str]] = []
     for commit in pull.commits:
@@ -330,6 +410,7 @@ def collect_entries(pull: Pull) -> list[dict[str, str]] | None:
         if parsed is None:
             continue
         found = True
+        fill_missing_update_types(commit.message, parsed)
         entries.extend(parsed)
     if not found:
         return None
