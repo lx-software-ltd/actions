@@ -88,6 +88,6 @@ jobs:
       # pull request's copy, and a change that always exits 0 would turn
       # this check green.
       - name: Require every lint job
-        uses: lx-software-ltd/actions/require-jobs@b911ce02864881b95506a008a471108db22ce29e # main 2026-11-20
+        uses: lx-software-ltd/actions/require-jobs@8ed507ce395319e1cb0b1d40d26a5f5897cf211f # main 2026-11-20
         with:
           needs-json: ${{ toJson(needs) }}
