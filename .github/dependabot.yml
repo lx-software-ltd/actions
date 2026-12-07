@@ -43,6 +43,13 @@ updates:
   # group in this file is the grouping for these directories.
   # exclude-patterns covers every name, so each ignore is an individual
   # update and the job completes.
+  #
+  # fixtures/cdk-omitted-parameter records aws-cdk 2.1148.1. aws-cdk-lib
+  # 2.278.0 bundles minimatch 11.0.9. Job 1764311249 on 7 Dec 2026 failed
+  # with security_update_not_possible. The lowest fixed minimatch is
+  # 11.0.10, and the bundled copy is inside the aws-cdk-lib tarball.
+  # The directory is on the npm entry so this group replaces the
+  # organisation group for that advisory.
   - package-ecosystem: pip
     directories:
       - "/fixtures/python-requirements/fail"
@@ -64,6 +71,7 @@ updates:
   - package-ecosystem: npm
     directories:
       - "/fixtures/node-lockfiles/fail"
+      - "/fixtures/cdk-omitted-parameter"
     schedule:
       interval: weekly
       day: monday
