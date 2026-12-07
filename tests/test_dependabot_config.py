@@ -19,6 +19,13 @@ FAIL_DIRECTORIES = {
     },
 }
 
+# The CDK fixture stays on aws-cdk 2.1148.1. aws-cdk-lib bundles
+# minimatch, so a security update of that copy cannot land. It shares
+# the npm ignore entry with the fail fixtures.
+PINNED_NPM_DIRECTORIES = {
+    "/fixtures/cdk-omitted-parameter",
+}
+
 # These pins stay vulnerable for the fail jobs. They are written under
 # RUNNER_TEMP so the default branch has no manifest for them.
 UNTRACKED_PINS = (
@@ -54,6 +61,23 @@ class DependabotFailFixturesTest(unittest.TestCase):
             self.assertIn("exclude-patterns:", group)
             self.assertEqual(group.count('- "*"'), 2)
         self.assertEqual(seen, set(FAIL_DIRECTORIES))
+
+    def test_pinned_cdk_fixture_is_ignored_outside_a_security_group(self) -> None:
+        blocks = _update_blocks(CONFIG.read_text(encoding="utf-8"))
+        npm = [
+            block
+            for block in blocks
+            if block.splitlines()[0].strip() == "npm"
+        ]
+        self.assertEqual(len(npm), 1)
+        block = npm[0]
+        for directory in PINNED_NPM_DIRECTORIES:
+            self.assertIn(f'- "{directory}"', block)
+        self.assertIn('dependency-name: "*"', block)
+        group = block.split("groups:", 1)[1]
+        self.assertIn("applies-to: security-updates", group)
+        self.assertIn("exclude-patterns:", group)
+        self.assertEqual(group.count('- "*"'), 2)
 
     def test_audit_fail_pins_are_not_manifests_on_main(self) -> None:
         config = CONFIG.read_text(encoding="utf-8")

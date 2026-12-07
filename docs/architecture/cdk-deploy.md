@@ -80,4 +80,4 @@ That is how a label can name a subset. `all stacks` on siutindei lists the three
 
 Deploy still passes `usePreviousParameters`, so an omitted parameter keeps the value already on the stack. A diff that omits a parameter the deploy sends, or that sends a different value, is a spurious change. Both commands take the same plan and the same parameter file.
 
-The fixture in `fixtures/cdk-omitted-parameter` records `aws-cdk` 2.1148.1 only. The products depend on `^2.1148.1`, so their CLI can move ahead of the fixture. The conclusion above is for that exact version. The fixture lockfile is not in Dependabot's coverage. The pin is intentional.
+The fixture in `fixtures/cdk-omitted-parameter` records `aws-cdk` 2.1148.1 only. The products depend on `^2.1148.1`, so their CLI can move ahead of the fixture. The conclusion above is for that exact version. The pin is intentional. `.github/dependabot.yml` lists the directory and ignores every dependency. `aws-cdk-lib` 2.278.0 bundles `minimatch` 11.0.9, and a security update cannot replace that copy. The ignore entry keeps the organisation security group off that job.
