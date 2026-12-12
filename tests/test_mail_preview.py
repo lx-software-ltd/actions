@@ -301,6 +301,17 @@ class CheckTest(unittest.TestCase):
             result.findings,
         )
 
+    def test_a_clipped_staging_subject_keeps_the_customer_subject(self) -> None:
+        full = "A" * 118
+        staged = "[staging] " + ("A" * 109) + "…"
+        payload = _message(subject=staged)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_case(root, payload, _row(production_subject=full))
+            result = _evaluate(root)
+        self.assertEqual(len(staged), 120)
+        self.assertEqual(result.findings, [], result.findings)
+
     def test_a_kit_sample_passes_the_checks(self) -> None:
         """The file is mail_kit.send output, not a hand-written message."""
         directory = FIXTURES / "kit"

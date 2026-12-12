@@ -255,7 +255,7 @@ Each product phase is a separate pull request in that product, with its own plan
   - The export with `boto3.client` and `boto3.resource` patched to raise, and with no AWS or Stripe environment variables, writes one file per registry entry. This test is the proof that no process runs.
   - Every `catalogue_id="<prefix>.` literal in non-test source is in `customer-ids.txt` or in an internal list kept in the same test, so a new message must be classified.
   - Every non-pending id in `customer-ids.txt` has a registry entry.
-- `.github/workflows/mail-preview.yml` from the template, pinned to the phase 1 commit after the owner tags it, with the pin bump through `scripts/bump_pins.py` in the same product's pin pull request. `send` stays skipped until phase 4 sets the role variable. Pull requests then show the gallery artifact.
+- `.github/workflows/mail-preview.yml` from the template. Pin every `lx-software-ltd/actions` use to one commit on `main` that contains this action, including the subject check that keeps a customer subject the staging rule shortens. An older pin rejects the export. The comment is `# main YYYY-MM-DD`. `send` stays skipped until phase 4 sets the role variable. Pull requests then show the gallery artifact.
 
 Per product:
 
