@@ -1,0 +1,24 @@
+From: News <news@example.com>
+To: preview@example.com
+Subject: [staging] Booking confirmed
+X-LX-Mail: es.booking.confirmed; env=staging
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============0583280592904126361=="
+
+--===============0583280592904126361==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Hello from news@example.com.
+https://example.com/issue
+
+--===============0583280592904126361==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>Hello</p><a href=3D"https://example.com/issue">Issue</a><img a=
+lt=3D"Logo" src=3D"https://example.com/logo.png"></body></html>
+
+--===============0583280592904126361==--

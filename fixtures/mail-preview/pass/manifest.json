@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "product": "Example",
+  "messages": [
+    {
+      "file": "lx.newsletter.issue--en.eml",
+      "catalogue_id": "lx.newsletter.issue",
+      "variant": "en",
+      "locale": "en",
+      "template": "newsletter",
+      "production_subject": "Issue 12"
+    },
+    {
+      "file": "es.booking.confirmed--en.eml",
+      "catalogue_id": "es.booking.confirmed",
+      "variant": "en",
+      "locale": "en",
+      "template": "transactional",
+      "production_subject": "Booking confirmed"
+    }
+  ]
+}

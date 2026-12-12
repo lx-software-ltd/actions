@@ -1838,6 +1838,69 @@ jobs:
           OUTCOME: ${{ steps.check.outcome }}
         run: test "$OUTCOME" = "failure"
 
+  mail-preview-pass:
+    name: Mail preview pass fixture
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Render the pass fixture
+        uses: ./mail-preview
+        with:
+          mode: render
+          export-command: python3 fixtures/mail-preview/pass/export.py
+          senders: news@example.com
+          expected-ids: fixtures/mail-preview/pass/expected-ids.txt
+
+      - name: Send the pass fixture without calling AWS
+        uses: ./mail-preview
+        with:
+          mode: send
+          senders: news@example.com
+          to: inbox@example.com
+          region: ap-east-1
+          dry-run: "true"
+
+  mail-preview-fail:
+    name: Mail preview fail fixture (${{ matrix.case }})
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - internal-template
+          - cc-header
+          - real-recipient
+          - production-env
+          - no-staging-prefix
+          - unsubscribe-header
+          - unknown-sender
+          - real-address-in-body
+          - http-link
+          - presigned-link
+          - missing-expected-id
+          - unlisted-file
+          - oversize-html
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check a fixture that breaks a rule
+        id: check
+        continue-on-error: true
+        uses: ./mail-preview
+        with:
+          mode: render
+          export-command: python3 -c "import os, shutil; from pathlib import Path; src = Path('fixtures/mail-preview/fail/${{ matrix.case }}'); dst = Path(os.environ['MAIL_PREVIEW_OUT']); dst.mkdir(parents=True, exist_ok=True); [shutil.copy2(item, dst / item.name) for item in src.iterdir() if item.is_file() and item.suffix in {'.eml', '.json'}]"
+          senders: news@example.com
+          expected-ids: ${{ matrix.case == 'missing-expected-id' && 'fixtures/mail-preview/fail/missing-expected-id/expected-ids.txt' || '' }}
+
+      - name: Expect the action to fail
+        env:
+          OUTCOME: ${{ steps.check.outcome }}
+        run: test "$OUTCOME" = "failure"
+
   test:
     name: test
     runs-on: ubuntu-26.04
@@ -1918,6 +1981,8 @@ jobs:
       - lighthouse-fail
       - api-contract-pass
       - api-contract-fail
+      - mail-preview-pass
+      - mail-preview-fail
     if: always()
     steps:
       # Pinned to the merge on main. See the matching comment in lint.yml.

@@ -117,3 +117,11 @@ The token audience is `/v1/partner`. A token is sent as `Authorization: Bearer <
 Three things keep working across that day: a link inside an email that was already sent, a callback address held in a provider's dashboard until the owner changes it there, and a public website build that is live until the next build is promoted. The token validates under either header for one deploy, and the holder changes the path on the deploy day. The removal is the next pull request in each product.
 
 Routes under `/v1/public/` are listed one by one in API Gateway. A route that appears in a sent email is never removed.
+
+## Mail preview
+
+`mail-preview` is two jobs. `render` checks out the product and runs its export script with no AWS credentials. The script builds every customer message through the product's own builders. The action checks the files and writes an HTML gallery. `send` downloads that artifact, does not check out the product, assumes a send-only role, and sends each file through SES.
+
+Every file uses the placeholder recipient `preview@example.com`. `send` sets the SES destination to the test address and does not read recipients from the file. The artifact, the gallery, the step summary, and the command line do not contain that address.
+
+The send-only role allows `ses:SendEmail` and `ses:SendRawEmail` only when every `ses:Recipients` value is the configured test address and `ses:FromAddress` is one of that product's sender addresses. The action refuses any other `To`, and any `Cc` or `Bcc`. The kit staging rule still drops Cc and unsubscribe addresses before the file is written. The `[staging]` prefix stays. The gallery shows the production subject, and that subject has to be the message subject with the prefix removed. Addresses that appear in a message and never send, such as a support mailbox, are a separate list. They are not senders. `Message-ID`, `In-Reply-To`, `References`, and the `id=` part of `X-LX-Mail` are message ids. The dark preview uses the message's own dark styles.

@@ -17,5 +17,6 @@
   "indexnow": "scripts/deploy/indexnow.py",
   "edge-verify": "scripts/deploy/report_public_www_edge_verify.sh",
   "staged-release": "scripts/deploy/deploy-public-www.sh",
-  "public-api-keys": "scripts/deploy/create-api-key.sh"
+  "public-api-keys": "scripts/deploy/create-api-key.sh",
+  "mail-preview": "scripts/mail/export_previews.py"
 }

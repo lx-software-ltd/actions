@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
+import re
 import subprocess
 import tempfile
 import textwrap
@@ -1240,6 +1242,41 @@ def _gated(name: str, gate: str, other: str) -> str:
               - uses: lx-software-ltd/actions/require-jobs@{REQUIRE} # main 2026-11-20
         """
     )
+
+
+class MailPreviewTemplateTest(unittest.TestCase):
+    def test_the_template_follows_the_mail_preview_capability(self) -> None:
+        capabilities = json.loads(
+            (ROOT / "templates" / "capabilities.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            capabilities["mail-preview"],
+            "scripts/mail/export_previews.py",
+        )
+        text = (ROOT / "templates" / "workflows" / "mail-preview.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertTrue(text.startswith("# template:if-present mail-preview\n"))
+        self.assertEqual(checker._set_block_violations(text), [])
+        unmarked = "\n".join(checker._unmarked_lines(text))
+        self.assertIsNone(
+            checker._PRODUCT_NAME.search(unmarked.replace("lx-software-ltd", "ORG"))
+        )
+        self.assertIn("mode: render", text)
+        self.assertIn("mode: send", text)
+        self.assertIn(
+            "setup-python@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24",
+            text,
+        )
+        self.assertIn(
+            "aws-oidc@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24",
+            text,
+        )
+        self.assertIn("mail-preview@<sha> # main <date>", text)
+        self.assertNotIn("d2b3ae73", text)
+        self.assertIsNone(re.search(r"mail-preview@[0-9a-f]{40}", text))
+        self.assertIn("python3 -m pip install --disable-pip-version-check -r", text)
+        self.assertIn("allowed-addresses:", text)
 
 
 if __name__ == "__main__":

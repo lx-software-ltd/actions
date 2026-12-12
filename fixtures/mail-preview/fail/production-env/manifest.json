@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "product": "Example",
+  "messages": [
+    {
+      "file": "lx.newsletter.issue--en.eml",
+      "catalogue_id": "lx.newsletter.issue",
+      "variant": "en",
+      "locale": "en",
+      "template": "newsletter",
+      "production_subject": "Issue 12"
+    }
+  ]
+}
