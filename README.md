@@ -113,6 +113,7 @@ Product repositories call [`dependency-submission`](dependency-submission/README
 | [`play-prerequisites`](play-prerequisites/README.md) | Skip the Play upload when a signing or track secret is missing. | | | | ✅ | ✅ |
 | [`lighthouse-ci`](lighthouse-ci/README.md) | Run Lighthouse against the caller's page list. The bypass header is not left in the workspace. | | ✅ | ✅ | ✅ | ✅ |
 | [`api-contract`](api-contract/README.md) | Check OpenAPI paths and server URLs against the API contract. | | | | | |
+| [`mail-preview`](mail-preview/README.md) | Render customer mail with fictional data, and send it to the test inbox. | | | | | |
 
 ## Documentation
 

@@ -1,0 +1,103 @@
+name: Mail preview
+description: >-
+  Render every customer message with fictional data, or send those
+  files to the test inbox. The render job holds no AWS credentials.
+  The send job does not check out the product.
+
+inputs:
+  mode:
+    description: render or send.
+    required: true
+  export-command:
+    description: >-
+      Command run from the workspace root in render mode. It receives
+      MAIL_PREVIEW_OUT and MAIL_PREVIEW_PLACEHOLDER in the environment.
+    required: false
+    default: ""
+  directory:
+    description: Where the export writes, and what send reads.
+    required: false
+    default: ${{ runner.temp }}/mail-preview
+  senders:
+    description: Newline list of bare From addresses that may send.
+    required: false
+    default: ""
+  link-hosts:
+    description: >-
+      Newline list of hosts allowed in links besides the reserved
+      example domains.
+    required: false
+    default: ""
+  expected-ids:
+    description: >-
+      Path to a file with one customer catalogue id per line. A line
+      "pending <id>" warns instead of failing. Empty skips the list.
+      Render mode only.
+    required: false
+    default: ""
+  only:
+    description: >-
+      Comma list of catalogue ids. Empty means all. A name that is
+      not in the manifest fails. Render mode only.
+    required: false
+    default: ""
+  to:
+    description: >-
+      Test inbox. The caller passes secrets.CDK_PARAM_MAIL_PREVIEW_TO.
+      The action masks it before anything else. Send mode only.
+    required: false
+    default: ""
+  region:
+    description: SES region. The caller passes vars.AWS_REGION.
+    required: false
+    default: ""
+  configuration-set:
+    description: SES configuration set. Empty omits it.
+    required: false
+    default: ""
+  interval-ms:
+    description: >-
+      Pause between sends. The default stays under the SES
+      one-per-second minimum rate.
+    required: false
+    default: "1100"
+  dry-run:
+    description: >-
+      Run every check and write the requests, but do not call aws.
+    required: false
+    default: "false"
+
+outputs:
+  count:
+    description: Number of previews kept.
+    value: ${{ steps.preview.outputs.count }}
+  manifest:
+    description: Path to manifest.json.
+    value: ${{ steps.preview.outputs.manifest }}
+  gallery:
+    description: Path to the HTML gallery. Render writes it.
+    value: ${{ steps.preview.outputs.gallery }}
+  failed:
+    description: Number of refused sends. Send mode only.
+    value: ${{ steps.preview.outputs.failed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Render or send customer mail previews
+      id: preview
+      shell: bash
+      env:
+        MAIL_PREVIEW_MODE: ${{ inputs.mode }}
+        MAIL_PREVIEW_EXPORT_COMMAND: ${{ inputs.export-command }}
+        MAIL_PREVIEW_DIRECTORY: ${{ inputs.directory }}
+        MAIL_PREVIEW_SENDERS: ${{ inputs.senders }}
+        MAIL_PREVIEW_LINK_HOSTS: ${{ inputs.link-hosts }}
+        MAIL_PREVIEW_EXPECTED_IDS: ${{ inputs.expected-ids }}
+        MAIL_PREVIEW_ONLY: ${{ inputs.only }}
+        MAIL_PREVIEW_TO: ${{ inputs.to }}
+        MAIL_PREVIEW_REGION: ${{ inputs.region }}
+        MAIL_PREVIEW_CONFIGURATION_SET: ${{ inputs.configuration-set }}
+        MAIL_PREVIEW_INTERVAL_MS: ${{ inputs.interval-ms }}
+        MAIL_PREVIEW_DRY_RUN: ${{ inputs.dry-run }}
+      run: python3 "$GITHUB_ACTION_PATH/mail_preview.py"

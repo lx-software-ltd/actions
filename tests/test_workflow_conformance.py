@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import subprocess
 import tempfile
@@ -1240,6 +1241,28 @@ def _gated(name: str, gate: str, other: str) -> str:
               - uses: lx-software-ltd/actions/require-jobs@{REQUIRE} # main 2026-11-20
         """
     )
+
+
+class MailPreviewTemplateTest(unittest.TestCase):
+    def test_the_template_follows_the_mail_preview_capability(self) -> None:
+        capabilities = json.loads(
+            (ROOT / "templates" / "capabilities.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            capabilities["mail-preview"],
+            "scripts/mail/export_previews.py",
+        )
+        text = (ROOT / "templates" / "workflows" / "mail-preview.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertTrue(text.startswith("# template:if-present mail-preview\n"))
+        self.assertEqual(checker._set_block_violations(text), [])
+        unmarked = "\n".join(checker._unmarked_lines(text))
+        self.assertIsNone(
+            checker._PRODUCT_NAME.search(unmarked.replace("lx-software-ltd", "ORG"))
+        )
+        self.assertIn("mode: render", text)
+        self.assertIn("mode: send", text)
 
 
 if __name__ == "__main__":

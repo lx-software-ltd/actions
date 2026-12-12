@@ -210,10 +210,12 @@ class FixtureWorkflowTest(unittest.TestCase):
             "dependency-submission-fail:",
             "api-contract-pass:",
             "api-contract-fail:",
+            "mail-preview-pass:",
+            "mail-preview-fail:",
         ):
             self.assertIn(job, text)
-        self.assertEqual(text.count("continue-on-error: true"), 36)
-        self.assertEqual(text.count('test "$OUTCOME" = "failure"'), 35)
+        self.assertEqual(text.count("continue-on-error: true"), 37)
+        self.assertEqual(text.count('test "$OUTCOME" = "failure"'), 36)
 
 
 if __name__ == "__main__":
