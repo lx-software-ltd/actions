@@ -45,7 +45,6 @@ jobs:
           REQUIREMENTS: ...
           # template:end
       - name: Render customer mail with fictional data
-        # Pin mail-preview once it is on main. A pull-request commit disappears on a squash merge.
         uses: lx-software-ltd/actions/mail-preview@<sha> # main <date>
         with:
           mode: render
@@ -82,7 +81,6 @@ jobs:
           region: ${{ vars.AWS_REGION }}
           role-name: ${{ vars.MAIL_PREVIEW_ROLE_NAME }}
       - name: Send each preview to the test inbox
-        # Pin mail-preview once it is on main. A pull-request commit disappears on a squash merge.
         uses: lx-software-ltd/actions/mail-preview@<sha> # main <date>
         with:
           mode: send
