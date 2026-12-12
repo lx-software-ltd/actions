@@ -1278,6 +1278,15 @@ class MailPreviewTemplateTest(unittest.TestCase):
         self.assertIn("python3 -m pip install --disable-pip-version-check -r", text)
         self.assertIn("allowed-addresses:", text)
 
+    def test_a_product_pin_matches_the_sha_placeholder(self) -> None:
+        template = "uses: lx-software-ltd/actions/mail-preview@<sha> # main <date>\n"
+        product = (
+            "uses: lx-software-ltd/actions/mail-preview@"
+            + ("a" * 40)
+            + " # main 2026-12-12\n"
+        )
+        self.assertEqual(checker.compare_template("mail-preview.yml", template, product), [])
+
 
 if __name__ == "__main__":
     unittest.main()
