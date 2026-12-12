@@ -115,7 +115,7 @@ These are not workflow text. A block that exists only in some repositories is a 
 | `public-api-keys` | `scripts/deploy/create-api-key.sh` | findingalpha, lx-software |
 | `mail-preview` | `scripts/mail/export_previews.py` | none |
 
-`deploy-backend.yml` offers `destroy_before_deploy` for `migration-recovery`. That probe is the stack-invariant check, present in the only repository that passes `destroy`. `force_migration_run` and `run_seed_data` follow `database`. `deploy-ios.yml` and `deploy-mobile.yml` follow `mobile`. The staged public-site workflows follow `staged-release`. `deploy-public-www.yml` follows `!staged-release`. `manage-api-keys.yml` follows `public-api-keys`. `mail-preview.yml` follows `mail-preview`. A workflow with no template is listed in `templates/untemplated-workflows.txt`.
+`deploy-backend.yml` offers `destroy_before_deploy` for `migration-recovery`. That probe is the stack-invariant check, present in the only repository that passes `destroy`. `force_migration_run` and `run_seed_data` follow `database`. `deploy-ios.yml` and `deploy-mobile.yml` follow `mobile`. The staged public-site workflows follow `staged-release`. `deploy-public-www.yml` follows `!staged-release`. `manage-api-keys.yml` follows `public-api-keys`. `mail-preview.yml` follows `mail-preview`. Its render job sets up Python with a requirements file and installs that file before the export. The mail-preview action pin is filled once the action is on main. A workflow with no template is listed in `templates/untemplated-workflows.txt`.
 
 ## This repository
 

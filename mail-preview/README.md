@@ -16,6 +16,7 @@ The calling job needs `python3` on `PATH`. The action does not install Python. `
 | `export-command` | render | | Command run from the workspace root. It gets `MAIL_PREVIEW_OUT` and `MAIL_PREVIEW_PLACEHOLDER`. |
 | `directory` | both | `$RUNNER_TEMP/mail-preview` | Where the export writes, and what `send` reads. |
 | `senders` | both | | Newline list of bare From addresses that may send. |
+| `allowed-addresses` | both | empty | Newline list of bare addresses that may appear and are not senders. A From address still has to be in `senders`. |
 | `link-hosts` | both | empty | Newline list of hosts allowed in links besides the reserved example domains. |
 | `expected-ids` | render | empty | Path to a file with one customer catalogue id per line. `pending <id>` warns instead of failing. |
 | `only` | render | empty | Comma list of catalogue ids. Empty means all. A missing id fails. |
@@ -23,15 +24,15 @@ The calling job needs `python3` on `PATH`. The action does not install Python. `
 | `region` | send | | SES region. The caller passes `vars.AWS_REGION`. |
 | `configuration-set` | send | empty | SES configuration set. |
 | `interval-ms` | send | `1100` | Pause between sends. |
-| `dry-run` | send | `false` | Run every check and write the requests, but do not call `aws`. |
+| `dry-run` | send | `false` | Run every check and build the requests, but do not call `aws`. The request file is removed either way. |
 
 Outputs are `count`, `manifest`, `gallery`, and `failed` (send only).
 
-`template` is `account`, `transactional`, `letter`, or `newsletter`. Any other value fails. `To` must be the placeholder. `Cc`, `Bcc`, and `List-Unsubscribe` fail. The subject must start with `[staging] ` and be at most 120 characters. `X-LX-Mail` must carry the catalogue id and `env=staging`. Addresses must be the placeholder, a sender, or under `example.com`, `example.org`, `example.net`, `.example`, `.test`, or `.invalid`. Links must be `https` on a reserved example domain or a `link-hosts` entry, with no `X-Amz-` or `Signature=` query. A text part is required. An HTML part must be under 100 KB, and every image needs `alt`. One file is at most 10 MB, and the files together are at most 25 MB.
+`template` is `account`, `transactional`, `letter`, or `newsletter`. Any other value fails. `To` must be the placeholder. `Cc`, `Bcc`, and `List-Unsubscribe` fail. The subject must start with `[staging] ` and be at most 120 characters. `production_subject` must be that subject with the prefix removed. `X-LX-Mail` must be the catalogue id, `env=staging`, and may continue with `; id=<message id>`, which is the form the mail kit writes. `Message-ID`, `In-Reply-To`, `References`, and that `id=` value are checked as message ids. They are not scanned as addresses. Other addresses must be the placeholder, a sender, an `allowed-addresses` entry, or under `example.com`, `example.org`, `example.net`, `.example`, `.test`, or `.invalid`. An address in `allowed-addresses` may appear in `Reply-To` or the body and still cannot be `From`. Links must be `https` on a reserved example domain or a `link-hosts` entry, with no `X-Amz-` or `Signature=` query. A `mailto:` link is checked as an address instead. A text part is required. An HTML part must be under 100 KB, and every image needs `alt`. One file is at most 10 MB, and the files together are at most 25 MB.
 
-`render` writes `index.html` in the directory. Each preview shows the catalogue id, variant, locale, template, From, the production subject, the HTML in a sandboxed iframe with a light and dark toggle, the text part, and attachments. `cid:` images become `data:` URIs.
+`render` writes `index.html` in the directory. Each preview shows the catalogue id, variant, locale, template, From, the production subject, the HTML in a sandboxed iframe with a light and dark toggle, the text part, and attachments. `cid:` images become `data:` URIs. The dark frame sets `color-scheme: dark` and adds the kit's `lx-dark` class on the message's `html` element. Nothing is inserted before the message doctype, so the preview stays in standards mode and the kit's own dark rules apply.
 
-`send` writes one SES v2 request per file under `RUNNER_TEMP` and runs `aws sesv2 send-email --cli-input-json file://<request>`. It waits `interval-ms` between sends, keeps going after a refusal, and fails at the end if any send failed. The step summary lists the catalogue id, variant, production subject, SES message id, and result.
+`send` writes one SES v2 request per file under `RUNNER_TEMP`, runs `aws sesv2 send-email --cli-input-json file://<request>`, and deletes the request. The request holds the test address, so it does not stay in the runner's temp folder. `send` waits `interval-ms` between sends, keeps going after a refusal, and fails at the end if any send failed. A refusal keeps the SES error code, such as `AccessDeniedException`, with the test address removed. The step summary lists the catalogue id, variant, production subject, SES message id, and result. `send` runs the same checks again, so a file changed after render is refused before `aws` is called.
 
 ## Permissions
 
@@ -47,4 +48,7 @@ Outputs are `count`, `manifest`, `gallery`, and `failed` (send only).
     export-command: python3 scripts/mail/export_previews.py
     expected-ids: scripts/mail/customer-ids.txt
     senders: news@example.com
+    allowed-addresses: support@example.com
 ```
+
+The workflow template sets up Python with a requirements file and installs that file before the export, because the export imports the product's mail builders. `setup-python` and `aws-oidc` pin the commit on main. The `mail-preview` uses lines stay `<sha>` until this action is on main. A pull-request commit disappears on a squash merge, so it is not a pin.

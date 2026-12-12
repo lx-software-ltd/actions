@@ -33,9 +33,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lx-software-ltd/actions/setup-python@d2b3ae73d97b7eac0ca146697fe6b4c10362c217 # main 2026-12-12
+      - uses: lx-software-ltd/actions/setup-python@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24
+        with:
+          # template:set
+          requirements: ...
+          # template:end
+      - name: Install the export dependencies
+        run: python3 -m pip install --disable-pip-version-check -r "$REQUIREMENTS"
+        env:
+          # template:set
+          REQUIREMENTS: ...
+          # template:end
       - name: Render customer mail with fictional data
-        uses: lx-software-ltd/actions/mail-preview@d2b3ae73d97b7eac0ca146697fe6b4c10362c217 # main 2026-12-12
+        # Pin mail-preview once it is on main. A pull-request commit disappears on a squash merge.
+        uses: lx-software-ltd/actions/mail-preview@<sha> # main <date>
         with:
           mode: render
           export-command: python3 scripts/mail/export_previews.py
@@ -44,6 +55,7 @@ jobs:
           # template:set
           senders: ...
           link-hosts: ...
+          allowed-addresses: ...
           # template:end
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -64,13 +76,14 @@ jobs:
         with:
           name: mail-preview
           path: ${{ runner.temp }}/mail-preview
-      - uses: lx-software-ltd/actions/aws-oidc@d2b3ae73d97b7eac0ca146697fe6b4c10362c217 # main 2026-12-12
+      - uses: lx-software-ltd/actions/aws-oidc@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24
         with:
           account-id: ${{ secrets.AWS_ACCOUNT_ID }}
           region: ${{ vars.AWS_REGION }}
           role-name: ${{ vars.MAIL_PREVIEW_ROLE_NAME }}
       - name: Send each preview to the test inbox
-        uses: lx-software-ltd/actions/mail-preview@d2b3ae73d97b7eac0ca146697fe6b4c10362c217 # main 2026-12-12
+        # Pin mail-preview once it is on main. A pull-request commit disappears on a squash merge.
+        uses: lx-software-ltd/actions/mail-preview@<sha> # main <date>
         with:
           mode: send
           to: ${{ secrets.CDK_PARAM_MAIL_PREVIEW_TO }}
@@ -79,4 +92,5 @@ jobs:
           # template:set
           senders: ...
           link-hosts: ...
+          allowed-addresses: ...
           # template:end

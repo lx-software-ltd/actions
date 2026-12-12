@@ -11,7 +11,8 @@ from pathlib import Path
 
 _CID_SRC = re.compile(r"""(?i)(\bsrc\s*=\s*)(["'])cid:([^"']+)\2""")
 _CID_URL = re.compile(r"(?i)url\(\s*cid:([^)]+?)\s*\)")
-_DARK = "<style>html,body{background:#111;color:#eee}</style>"
+_HTML_TAG = re.compile(r"(?i)<html\b[^>]*>")
+_CLASS_ATTR = re.compile(r"""(?i)\bclass\s*=\s*(["'])(.*?)\1""")
 
 
 def write_gallery(path: Path, entries: list[tuple[dict, EmailMessage]]) -> None:
@@ -24,7 +25,7 @@ def write_gallery(path: Path, entries: list[tuple[dict, EmailMessage]]) -> None:
         "<title>Mail preview</title>",
         "<style>",
         "body{font:16px/1.4 sans-serif;margin:1.5rem}",
-        "iframe{width:100%;height:420px;border:1px solid #ccc;background:#fff}",
+        "iframe{width:100%;height:420px;border:1px solid #ccc}",
         ".piece iframe.dark{display:none}",
         '.piece:has(input[value="dark"]:checked) iframe.light{display:none}',
         '.piece:has(input[value="dark"]:checked) iframe.dark{display:block}',
@@ -45,7 +46,7 @@ def _article(index: int, row: dict, message: EmailMessage) -> str:
     html_body = _html_body(message)
     rewritten = _rewrite_cid(html_body, message)
     light = html.escape(rewritten, quote=True)
-    dark = html.escape(_DARK + rewritten, quote=True)
+    dark = html.escape(_with_lx_dark(rewritten), quote=True)
     text = html.escape(_text_body(message))
     attachments = _attachments(message)
     items = "".join(
@@ -69,8 +70,8 @@ def _article(index: int, row: dict, message: EmailMessage) -> str:
             f'<label><input type="radio" name="mode-{index}" value="light" checked> Light</label>',
             f'<label><input type="radio" name="mode-{index}" value="dark"> Dark</label>',
             "</div>",
-            f'<iframe class="light" sandbox srcdoc="{light}"></iframe>',
-            f'<iframe class="dark" sandbox srcdoc="{dark}"></iframe>',
+            f'<iframe class="light" sandbox style="color-scheme:light" srcdoc="{light}"></iframe>',
+            f'<iframe class="dark" sandbox style="color-scheme:dark" srcdoc="{dark}"></iframe>',
             "<h3>Text</h3>",
             f"<pre>{text}</pre>",
             "<h3>Attachments</h3>",
@@ -78,6 +79,25 @@ def _article(index: int, row: dict, message: EmailMessage) -> str:
             "</article>",
         ]
     )
+
+
+def _with_lx_dark(document: str) -> str:
+    """Add the kit's dark class on the html element. Leave the doctype first."""
+    match = _HTML_TAG.search(document)
+    if match is None:
+        return document
+    tag = match.group(0)
+    class_match = _CLASS_ATTR.search(tag)
+    if class_match:
+        classes = class_match.group(2).split()
+        if "lx-dark" not in classes:
+            classes.append("lx-dark")
+        quote = class_match.group(1)
+        replacement = f"class={quote}{' '.join(classes)}{quote}"
+        tag = tag[: class_match.start()] + replacement + tag[class_match.end() :]
+    else:
+        tag = tag[:-1] + ' class="lx-dark">'
+    return document[: match.start()] + tag + document[match.end() :]
 
 
 def _from_parts(message: EmailMessage) -> tuple[str, str]:

@@ -22,6 +22,12 @@ inputs:
     description: Newline list of bare From addresses that may send.
     required: false
     default: ""
+  allowed-addresses:
+    description: >-
+      Newline list of bare addresses that may appear in a message and
+      are not senders. A From address still has to be in senders.
+    required: false
+    default: ""
   link-hosts:
     description: >-
       Newline list of hosts allowed in links besides the reserved
@@ -63,7 +69,8 @@ inputs:
     default: "1100"
   dry-run:
     description: >-
-      Run every check and write the requests, but do not call aws.
+      Run every check and build the requests, but do not call aws.
+      The request file is removed either way.
     required: false
     default: "false"
 
@@ -92,6 +99,7 @@ runs:
         MAIL_PREVIEW_EXPORT_COMMAND: ${{ inputs.export-command }}
         MAIL_PREVIEW_DIRECTORY: ${{ inputs.directory }}
         MAIL_PREVIEW_SENDERS: ${{ inputs.senders }}
+        MAIL_PREVIEW_ALLOWED_ADDRESSES: ${{ inputs.allowed-addresses }}
         MAIL_PREVIEW_LINK_HOSTS: ${{ inputs.link-hosts }}
         MAIL_PREVIEW_EXPECTED_IDS: ${{ inputs.expected-ids }}
         MAIL_PREVIEW_ONLY: ${{ inputs.only }}

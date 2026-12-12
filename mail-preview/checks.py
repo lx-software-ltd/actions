@@ -14,7 +14,7 @@ from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 PLACEHOLDER = "preview@example.com"
 CUSTOMER_TEMPLATES = frozenset({"account", "transactional", "letter", "newsletter"})
@@ -41,8 +41,11 @@ _REF = re.compile(
     r"""(?i)\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))"""
 )
 _MAIL_HEADER = re.compile(
-    r"^\s*(\S+)\s*;\s*env=(\S+)\s*$"
+    r"^\s*(?P<catalogue>\S+)\s*;\s*env=(?P<env>\S+?)"
+    r"(?:\s*;\s*id=(?P<msgid>\S+))?\s*$"
 )
+_MSGID = re.compile(r"^<[^<>\s]+>$")
+_ID_HEADERS = frozenset({"message-id", "in-reply-to", "references"})
 _RESERVED_HOSTS = frozenset(
     {"example.com", "example.org", "example.net", "example", "test", "invalid"}
 )
@@ -85,6 +88,7 @@ def evaluate(
     directory: Path,
     *,
     senders: set[str],
+    allowed: set[str],
     link_hosts: set[str],
     expected_path: Path | None,
     only: list[str],
@@ -134,13 +138,14 @@ def evaluate(
         size_findings([item for item in sizes if item[0] in selected_names])
     )
     allowed_senders = {sender.lower() for sender in senders}
+    allowed_addresses = {item.lower() for item in allowed}
     hosts = {host.lower() for host in link_hosts}
     for row in selected:
         message = parsed.get(row["file"])
         if message is None:
             continue
         result.findings.extend(
-            _message_findings(row, message, allowed_senders, hosts)
+            _message_findings(row, message, allowed_senders, allowed_addresses, hosts)
         )
     return result
 
@@ -225,6 +230,7 @@ def _message_findings(
     row: dict,
     message: EmailMessage,
     senders: set[str],
+    allowed: set[str],
     link_hosts: set[str],
 ) -> list[str]:
     name = row["file"]
@@ -233,8 +239,13 @@ def _message_findings(
         findings.append(f"{name}: template is not a customer template")
     header = str(message.get("X-LX-Mail", ""))
     match = _MAIL_HEADER.match(header)
-    if match is None or match.group(1) != row["catalogue_id"] or match.group(2) != "staging":
+    if (
+        match is None
+        or match.group("catalogue") != row["catalogue_id"]
+        or match.group("env") != "staging"
+    ):
         findings.append(f"{name}: X-LX-Mail is not the catalogue id with env=staging")
+    findings.extend(_message_id_findings(name, message, match))
     if not _to_is_placeholder(message):
         findings.append(f"{name}: To is not the placeholder")
     if "Cc" in message:
@@ -246,8 +257,12 @@ def _message_findings(
     subject = str(message.get("Subject", ""))
     if not subject.startswith(_STAGING_PREFIX):
         findings.append(f"{name}: subject does not start with {_STAGING_PREFIX}")
-    elif len(subject) > SUBJECT_LIMIT:
-        findings.append(f"{name}: subject is longer than 120 characters")
+    else:
+        if len(subject) > SUBJECT_LIMIT:
+            findings.append(f"{name}: subject is longer than 120 characters")
+        bare_subject = subject[len(_STAGING_PREFIX) :]
+        if row["production_subject"] != bare_subject:
+            findings.append(f"{name}: production subject does not match the message")
     bare = _bare_address(str(message.get("From", "")))
     if bare.lower() not in senders:
         findings.append(f"{name}: From is not a sender")
@@ -264,11 +279,35 @@ def _message_findings(
         if any(_ALT.search(tag) is None for tag in _IMG.findall(text)):
             findings.append(f"{name}: image has no alt")
             break
-    if _bad_address(message, bodies, senders):
+    if _bad_address(message, bodies, senders, allowed):
         findings.append(f"{name}: address is not fictional")
-    link_rule = _link_rule(message, bodies, link_hosts)
+    link_rule = _link_rule(message, bodies, link_hosts, senders, allowed)
     if link_rule:
         findings.append(f"{name}: {link_rule}")
+    return findings
+
+
+def _message_id_findings(
+    name: str,
+    message: EmailMessage,
+    match: re.Match[str] | None,
+) -> list[str]:
+    """Message ids are not addresses. A present id must look like one."""
+    findings: list[str] = []
+    for key in ("Message-ID", "In-Reply-To"):
+        raw = message.get(key)
+        if raw is None:
+            continue
+        if _MSGID.fullmatch(str(raw).strip()) is None:
+            findings.append(f"{name}: {key} is not a message id")
+    references = message.get("References")
+    if references is not None:
+        tokens = str(references).split()
+        if not tokens or any(_MSGID.fullmatch(token) is None for token in tokens):
+            findings.append(f"{name}: References is not a message id")
+    if match is not None and match.group("msgid") is not None:
+        if _MSGID.fullmatch(match.group("msgid")) is None:
+            findings.append(f"{name}: X-LX-Mail id is not a message id")
     return findings
 
 
@@ -314,18 +353,37 @@ def _bad_address(
     message: EmailMessage,
     bodies: list[tuple[str, str]],
     senders: set[str],
+    allowed: set[str],
 ) -> bool:
-    chunks = [str(value) for _key, value in message.items()]
+    chunks = _header_chunks(message)
     chunks.extend(text for _kind, text in bodies)
     for chunk in chunks:
         for address in _addresses(chunk):
-            if not _address_allowed(address, senders):
+            if not _address_allowed(address, senders, allowed):
                 return True
     return False
 
 
-def _address_allowed(address: str, senders: set[str]) -> bool:
-    if address == PLACEHOLDER.lower() or address in senders:
+def _header_chunks(message: EmailMessage) -> list[str]:
+    """Header text that may contain an address.
+
+    Message-ID, In-Reply-To, References, and the id= part of X-LX-Mail
+    are message ids. Their domains are not scanned as addresses.
+    """
+    chunks: list[str] = []
+    for key, value in message.items():
+        lowered = key.lower()
+        if lowered in _ID_HEADERS:
+            continue
+        text = str(value)
+        if lowered == "x-lx-mail":
+            text = re.sub(r";\s*id=\S+", "", text)
+        chunks.append(text)
+    return chunks
+
+
+def _address_allowed(address: str, senders: set[str], allowed: set[str]) -> bool:
+    if address == PLACEHOLDER.lower() or address in senders or address in allowed:
         return True
     domain = address.rsplit("@", 1)[-1].rstrip(".")
     if domain in _RESERVED_HOSTS:
@@ -344,6 +402,8 @@ def _link_rule(
     message: EmailMessage,
     bodies: list[tuple[str, str]],
     link_hosts: set[str],
+    senders: set[str],
+    allowed: set[str],
 ) -> str:
     values: list[str] = []
     for _key, value in message.items():
@@ -355,11 +415,13 @@ def _link_rule(
             values.append(raw)
     seen: set[str] = set()
     for raw in values:
-        rule = _one_link(raw.strip(), link_hosts)
+        rule = _one_link(raw.strip(), link_hosts, senders, allowed)
         if rule and rule not in seen:
             seen.add(rule)
     if "link is not https" in seen:
         return "link is not https"
+    if "mailto is not fictional" in seen:
+        return "mailto is not fictional"
     if "link host is not allowed" in seen:
         return "link host is not allowed"
     if "link query is signed" in seen:
@@ -367,11 +429,21 @@ def _link_rule(
     return ""
 
 
-def _one_link(value: str, link_hosts: set[str]) -> str:
+def _one_link(
+    value: str,
+    link_hosts: set[str],
+    senders: set[str],
+    allowed: set[str],
+) -> str:
     trimmed = value.rstrip(".,);]>")
     if not trimmed or trimmed.startswith(("#", "cid:", "data:")):
         return ""
-    if "://" not in trimmed and not trimmed.lower().startswith("mailto:"):
+    if trimmed.lower().startswith("mailto:"):
+        address = unquote(urlsplit(trimmed).path).strip().lower()
+        if not _address_allowed(address, senders, allowed):
+            return "mailto is not fictional"
+        return ""
+    if "://" not in trimmed:
         return ""
     parts = urlsplit(trimmed)
     if parts.scheme != "https":

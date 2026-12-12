@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import tempfile
 import textwrap
@@ -1263,6 +1264,19 @@ class MailPreviewTemplateTest(unittest.TestCase):
         )
         self.assertIn("mode: render", text)
         self.assertIn("mode: send", text)
+        self.assertIn(
+            "setup-python@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24",
+            text,
+        )
+        self.assertIn(
+            "aws-oidc@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24",
+            text,
+        )
+        self.assertIn("mail-preview@<sha> # main <date>", text)
+        self.assertNotIn("d2b3ae73", text)
+        self.assertIsNone(re.search(r"mail-preview@[0-9a-f]{40}", text))
+        self.assertIn("python3 -m pip install --disable-pip-version-check -r", text)
+        self.assertIn("allowed-addresses:", text)
 
 
 if __name__ == "__main__":

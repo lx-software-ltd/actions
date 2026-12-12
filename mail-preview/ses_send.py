@@ -6,12 +6,17 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 _COMMAND = ("aws", "sesv2", "send-email", "--cli-input-json")
+_EMAIL = re.compile(
+    r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}"
+)
+_AWS_CODE = re.compile(r"\(([A-Za-z][A-Za-z0-9]*)\)")
 
 
 @dataclass
@@ -82,22 +87,33 @@ def send_all(
         )
         path = folder / f"{index:04d}.json"
         path.write_text(json.dumps(body), encoding="utf-8")
-        if dry_run:
-            sent.append(_row(row, "", "dry-run"))
-            continue
-        result = "refused"
-        message_id = ""
-        completed = subprocess.run(
-            [*_COMMAND, f"file://{path}"],
-            check=False,
-            capture_output=True,
-            text=True,
-            env=_env(region),
-        )
-        if completed.returncode == 0:
-            result = "sent"
-            message_id = _message_id(completed.stdout)
-        sent.append(_row(row, message_id, result))
+        try:
+            if dry_run:
+                sent.append(_row(row, "", "dry-run"))
+                continue
+            result = "refused"
+            message_id = ""
+            completed = subprocess.run(
+                [*_COMMAND, f"file://{path}"],
+                check=False,
+                capture_output=True,
+                text=True,
+                env=_env(region),
+            )
+            if completed.returncode == 0:
+                result = "sent"
+                message_id = _message_id(completed.stdout)
+            else:
+                reason = _refusal_reason(completed.stderr, completed.stdout, to_address)
+                if reason:
+                    result = f"refused: {reason}"
+            sent.append(_row(row, message_id, result))
+        finally:
+            path.unlink(missing_ok=True)
+    try:
+        folder.rmdir()
+    except OSError:
+        pass
     return sent
 
 
@@ -134,6 +150,19 @@ def _env(region: str) -> dict[str, str]:
     env["AWS_REGION"] = region
     env["AWS_DEFAULT_REGION"] = region
     return env
+
+
+def _refusal_reason(stderr: str, stdout: str, secret: str) -> str:
+    """SES error code, with the test address removed."""
+    text = f"{stderr}\n{stdout}"
+    if secret:
+        text = text.replace(secret, "")
+    text = _EMAIL.sub("", text)
+    match = _AWS_CODE.search(text)
+    if match:
+        return match.group(1)
+    line = " ".join(text.split())
+    return line[:120]
 
 
 def _message_id(stdout: str) -> str:

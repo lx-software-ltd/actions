@@ -47,6 +47,7 @@ def _evaluate(directory: Path, **kwargs) -> checks.Result:
     return checks.evaluate(
         directory,
         senders=set(kwargs.get("senders", SENDERS)),
+        allowed=set(kwargs.get("allowed", ())),
         link_hosts=set(kwargs.get("link_hosts", ())),
         expected_path=expected,
         only=only,
@@ -65,12 +66,13 @@ def _message(
     text: str = "Hello from news@example.com.\nhttps://example.com/issue\n",
     html: str | None = None,
     extra: list[tuple[str, str]] | None = None,
+    mail_header: str | None = None,
 ) -> bytes:
     message = EmailMessage()
     message["From"] = from_header
     message["To"] = to
     message["Subject"] = subject
-    message["X-LX-Mail"] = f"{catalogue_id}; env={env}"
+    message["X-LX-Mail"] = mail_header or f"{catalogue_id}; env={env}"
     for key, value in extra or []:
         message[key] = value
     message.set_content(text)
@@ -103,8 +105,14 @@ def _write_case(directory: Path, payload: bytes, row: dict | None = None) -> Non
     )
 
 
-def _completed(stdout: str = "", code: int = 0) -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess(args=[], returncode=code, stdout=stdout, stderr="")
+def _completed(
+    stdout: str = "",
+    code: int = 0,
+    stderr: str = "",
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(
+        args=[], returncode=code, stdout=stdout, stderr=stderr
+    )
 
 
 class CheckTest(unittest.TestCase):
@@ -211,6 +219,108 @@ class CheckTest(unittest.TestCase):
         )
         self.assertEqual(allowed.findings, [])
 
+    def test_kit_header_message_ids_and_allowed_addresses(self) -> None:
+        msgid = "<kit-preview@preview-mail.com>"
+        payload = _message(
+            mail_header=f"lx.newsletter.issue; env=staging; id={msgid}",
+            extra=[
+                ("Message-ID", msgid),
+                ("In-Reply-To", "<earlier@preview-mail.com>"),
+                ("References", "<earlier@preview-mail.com> <older@preview-mail.com>"),
+                ("Reply-To", "Support <support@preview-mail.com>"),
+            ],
+            text="Questions: support@preview-mail.com\nhttps://example.com/issue\n",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_case(root, payload)
+            refused = _evaluate(root)
+            passed = _evaluate(root, allowed={"support@preview-mail.com"})
+            as_from = _message(from_header="Support <support@preview-mail.com>")
+            _write_case(root, as_from)
+            from_refused = _evaluate(root, allowed={"support@preview-mail.com"})
+        self.assertTrue(
+            any("address is not fictional" in finding for finding in refused.findings),
+            refused.findings,
+        )
+        self.assertEqual(passed.findings, [], passed.findings)
+        self.assertTrue(
+            any("From is not a sender" in finding for finding in from_refused.findings),
+            from_refused.findings,
+        )
+        self.assertFalse(
+            any("address is not fictional" in finding for finding in from_refused.findings)
+        )
+
+    def test_a_message_id_must_look_like_one(self) -> None:
+        payload = _message(extra=[("Message-ID", "not-an-id")])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_case(root, payload)
+            result = _evaluate(root)
+        self.assertTrue(
+            any("Message-ID is not a message id" in finding for finding in result.findings),
+            result.findings,
+        )
+
+    def test_mailto_is_an_address_not_an_https_link(self) -> None:
+        fictional = _message(
+            html='<html><body><a href="mailto:news@example.com">Write</a></body></html>'
+        )
+        other = _message(
+            html='<html><body><a href="mailto:support@preview-mail.com">Write</a></body></html>'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_case(root, fictional)
+            passed = _evaluate(root)
+            _write_case(root, other)
+            refused = _evaluate(root)
+            allowed = _evaluate(root, allowed={"support@preview-mail.com"})
+        self.assertEqual(passed.findings, [], passed.findings)
+        self.assertTrue(
+            any("mailto is not fictional" in finding for finding in refused.findings),
+            refused.findings,
+        )
+        self.assertFalse(
+            any("link is not https" in finding for finding in refused.findings)
+        )
+        self.assertEqual(allowed.findings, [])
+
+    def test_production_subject_matches_the_message(self) -> None:
+        payload = _message(subject="[staging] Issue 12")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_case(root, payload, _row(production_subject="Other subject"))
+            result = _evaluate(root)
+        self.assertTrue(
+            any(
+                "production subject does not match the message" in finding
+                for finding in result.findings
+            ),
+            result.findings,
+        )
+
+    def test_a_kit_sample_passes_the_checks(self) -> None:
+        """The file is mail_kit.send output, not a hand-written message."""
+        directory = FIXTURES / "kit"
+        payload = next(directory.glob("*.eml")).read_bytes()
+        message = checks.read_message(payload)
+        header = str(message["X-LX-Mail"])
+        self.assertRegex(header, r"; env=staging; id=<[^<>\s]+>")
+        sender = checks._bare_address(str(message.get("From", "")))
+        reply = checks._bare_address(str(message.get("Reply-To", "")))
+        msgid = str(message["Message-ID"]).strip().strip("<>").lower()
+        self.assertNotEqual(sender, reply)
+        self.assertFalse(checks._address_allowed(msgid, {sender}, {reply}))
+        passed = _evaluate(directory, senders={sender}, allowed={reply})
+        refused = _evaluate(directory, senders={sender})
+        self.assertEqual(passed.findings, [], passed.findings)
+        self.assertTrue(
+            any("address is not fictional" in finding for finding in refused.findings),
+            refused.findings,
+        )
+
 
 class GalleryTest(unittest.TestCase):
     def test_gallery_rewrites_cid_and_escapes(self) -> None:
@@ -252,6 +362,39 @@ class GalleryTest(unittest.TestCase):
         self.assertIn("News", page)
         self.assertIn("news@example.com", page)
         self.assertIn("lx.newsletter.issue", page)
+        self.assertIn('style="color-scheme:dark"', page)
+        self.assertNotIn("html,body{background:#111", page)
+
+    def test_dark_frame_keeps_the_doctype_and_uses_kit_dark_styles(self) -> None:
+        document = (
+            "<!DOCTYPE html>"
+            '<html lang="en"><head><style>'
+            "@media (prefers-color-scheme: dark) { .lx-page { background:#121212 } }"
+            "html.lx-dark .lx-page { background:#121212 }"
+            "</style></head>"
+            '<body class="lx-page">Hi</body></html>'
+        )
+        message = EmailMessage()
+        message["From"] = "News <news@example.com>"
+        message["To"] = checks.PLACEHOLDER
+        message["Subject"] = "[staging] Issue 12"
+        message.set_content("Hi\n")
+        message.add_alternative(document, subtype="html")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "index.html"
+            gallery.write_gallery(path, [(_row(), message)])
+            page = path.read_text(encoding="utf-8")
+        light, dark = page.split('class="dark"', 1)
+        light = light.split('class="light"', 1)[1]
+        self.assertIn("color-scheme:light", light)
+        self.assertIn("&lt;html lang=&quot;en&quot;&gt;", light)
+        self.assertNotIn("class=&quot;lx-dark&quot;", light)
+        self.assertIn("color-scheme:dark", dark)
+        srcdoc = dark.split('srcdoc="', 1)[1]
+        self.assertTrue(srcdoc.startswith("&lt;!DOCTYPE html&gt;"))
+        self.assertIn("&lt;html lang=&quot;en&quot; class=&quot;lx-dark&quot;&gt;", srcdoc)
+        self.assertIn("prefers-color-scheme: dark", srcdoc)
+        self.assertIn("html.lx-dark", srcdoc)
 
 
 class SendTest(unittest.TestCase):
@@ -280,6 +423,17 @@ class SendTest(unittest.TestCase):
         ):
             (directory / name).write_bytes((shutil_copy / name).read_bytes())
 
+    def _capture_requests(self):
+        written: list[str] = []
+        original = Path.write_text
+
+        def capture(self, data, *args, **kwargs):
+            if self.suffix == ".json":
+                written.append(data)
+            return original(self, data, *args, **kwargs)
+
+        return written, capture
+
     def _run(self, env: dict[str, str]):
         stdout = io.StringIO()
         stderr = io.StringIO()
@@ -305,12 +459,14 @@ class SendTest(unittest.TestCase):
             output = root / "output.txt"
             summary = root / "summary.md"
             env = self._env(preview, runner, output, summary)
+            written, capture = self._capture_requests()
             with mock.patch("ses_send.subprocess.run", side_effect=run):
                 with mock.patch("ses_send.time.sleep") as sleep:
-                    code, stdout, stderr = self._run(env)
-            requests = sorted((runner / "mail-preview-requests").glob("*.json"))
-            first = json.loads(requests[0].read_text(encoding="utf-8"))
+                    with mock.patch("ses_send.Path.write_text", capture):
+                        code, stdout, stderr = self._run(env)
+            first = json.loads(written[0])
             raw = base64.b64decode(first["Content"]["Raw"]["Data"])
+            self.assertFalse((runner / "mail-preview-requests").exists())
             summary_text = summary.read_text(encoding="utf-8")
             kept = (preview / "lx.newsletter.issue--en.eml").read_text(encoding="utf-8")
         self.assertEqual(code, 0, stderr)
@@ -344,7 +500,13 @@ class SendTest(unittest.TestCase):
         def run(argv, **kwargs):
             code = next(codes)
             stdout = "" if code else '{"MessageId": "msg-2"}\n'
-            return _completed(stdout, code)
+            stderr = ""
+            if code:
+                stderr = (
+                    "An error occurred (AccessDeniedException) when calling "
+                    f"the SendEmail operation: User {INBOX} is not authorized"
+                )
+            return _completed(stdout, code, stderr)
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -356,14 +518,18 @@ class SendTest(unittest.TestCase):
             output = root / "output.txt"
             summary = root / "summary.md"
             env = self._env(preview, runner, output, summary)
+            written, capture = self._capture_requests()
             with mock.patch("ses_send.subprocess.run", side_effect=run) as patched:
                 with mock.patch("ses_send.time.sleep"):
-                    code, stdout, stderr = self._run(env)
+                    with mock.patch("ses_send.Path.write_text", capture):
+                        code, stdout, stderr = self._run(env)
             summary_text = summary.read_text(encoding="utf-8")
             outputs = output.read_text(encoding="utf-8")
+            self.assertFalse((runner / "mail-preview-requests").exists())
+            self.assertEqual(len(written), 2)
         self.assertEqual(code, 1)
         self.assertEqual(patched.call_count, 2)
-        self.assertIn("refused", summary_text)
+        self.assertIn("refused: AccessDeniedException", summary_text)
         self.assertIn("sent", summary_text)
         self.assertIn("failed=1", outputs)
         self.assertNotIn(INBOX, summary_text)
@@ -383,14 +549,13 @@ class SendTest(unittest.TestCase):
             env = self._env(preview, runner, output, summary)
             env["MAIL_PREVIEW_DRY_RUN"] = "true"
             env["MAIL_PREVIEW_CONFIGURATION_SET"] = ""
+            written, capture = self._capture_requests()
             with mock.patch("ses_send.subprocess.run") as patched:
                 with mock.patch("ses_send.time.sleep") as sleep:
-                    code, _stdout, stderr = self._run(env)
-            body = json.loads(
-                next((runner / "mail-preview-requests").glob("*.json")).read_text(
-                    encoding="utf-8"
-                )
-            )
+                    with mock.patch("ses_send.Path.write_text", capture):
+                        code, _stdout, stderr = self._run(env)
+            body = json.loads(written[0])
+            self.assertFalse((runner / "mail-preview-requests").exists())
             summary_text = summary.read_text(encoding="utf-8")
         self.assertEqual(code, 0, stderr)
         patched.assert_not_called()
@@ -428,6 +593,29 @@ class SendTest(unittest.TestCase):
         self.assertEqual(seen["env"]["MAIL_PREVIEW_PLACEHOLDER"], checks.PLACEHOLDER)
         self.assertNotIn("MAIL_PREVIEW_TO", seen["env"])
         self.assertNotIn(INBOX, seen["env"].values())
+
+    def test_send_rejects_a_file_changed_after_render(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            preview = root / "preview"
+            preview.mkdir()
+            self._prepare(preview)
+            target = preview / "lx.newsletter.issue--en.eml"
+            target.write_bytes(
+                target.read_bytes().replace(
+                    b"To: preview@example.com",
+                    b"To: other@example.com",
+                )
+            )
+            output = root / "output.txt"
+            summary = root / "summary.md"
+            env = self._env(preview, root / "runner", output, summary)
+            with mock.patch("ses_send.subprocess.run") as patched:
+                code, _stdout, stderr = self._run(env)
+        self.assertEqual(code, 1)
+        patched.assert_not_called()
+        self.assertIn("To is not the placeholder", stderr)
+        self.assertFalse((root / "runner" / "mail-preview-requests").exists())
 
 
 class RenderIntegrationTest(unittest.TestCase):

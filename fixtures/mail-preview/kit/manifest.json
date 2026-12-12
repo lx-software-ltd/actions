@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "product": "Example",
+  "messages": [
+    {
+      "file": "std.ticket.access-request.decided--en.eml",
+      "catalogue_id": "std.ticket.access-request.decided",
+      "variant": "en",
+      "locale": "en",
+      "template": "transactional",
+      "production_subject": "Your access request was approved (R-1042)"
+    }
+  ]
+}

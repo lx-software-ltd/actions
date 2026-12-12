@@ -24,6 +24,7 @@ def main() -> int:
         return 1
     directory = _directory()
     senders = _lines(os.environ.get("MAIL_PREVIEW_SENDERS", ""))
+    allowed = _lines(os.environ.get("MAIL_PREVIEW_ALLOWED_ADDRESSES", ""))
     link_hosts = _lines(os.environ.get("MAIL_PREVIEW_LINK_HOSTS", ""))
     if mode == "render":
         code = _export(directory)
@@ -37,6 +38,7 @@ def main() -> int:
     result = checks.evaluate(
         directory,
         senders=set(senders),
+        allowed=set(allowed),
         link_hosts=set(link_hosts),
         expected_path=Path(expected) if expected else None,
         only=only,
@@ -126,7 +128,7 @@ def _send(directory: Path, result: checks.Result, to_address: str, count: int) -
     )
     text = ses_send.summary(sent)
     _summary(_redact(text, to_address))
-    failed = sum(1 for row in sent if row.result == "refused")
+    failed = sum(1 for row in sent if row.result.startswith("refused"))
     _write_outputs("send", count, directory, failed=failed)
     if failed:
         return 1
