@@ -33,9 +33,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lx-software-ltd/actions/setup-python@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24
+      - uses: lx-software-ltd/actions/setup-python@d2b3ae73d97b7eac0ca146697fe6b4c10362c217 # main 2026-12-12
       - name: Render customer mail with fictional data
-        uses: lx-software-ltd/actions/mail-preview@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24
+        uses: lx-software-ltd/actions/mail-preview@d2b3ae73d97b7eac0ca146697fe6b4c10362c217 # main 2026-12-12
         with:
           mode: render
           export-command: python3 scripts/mail/export_previews.py
@@ -64,13 +64,13 @@ jobs:
         with:
           name: mail-preview
           path: ${{ runner.temp }}/mail-preview
-      - uses: lx-software-ltd/actions/aws-oidc@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24
+      - uses: lx-software-ltd/actions/aws-oidc@d2b3ae73d97b7eac0ca146697fe6b4c10362c217 # main 2026-12-12
         with:
           account-id: ${{ secrets.AWS_ACCOUNT_ID }}
           region: ${{ vars.AWS_REGION }}
           role-name: ${{ vars.MAIL_PREVIEW_ROLE_NAME }}
       - name: Send each preview to the test inbox
-        uses: lx-software-ltd/actions/mail-preview@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24
+        uses: lx-software-ltd/actions/mail-preview@d2b3ae73d97b7eac0ca146697fe6b4c10362c217 # main 2026-12-12
         with:
           mode: send
           to: ${{ secrets.CDK_PARAM_MAIL_PREVIEW_TO }}
