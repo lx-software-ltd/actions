@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 PLACEHOLDER = "preview@example.com"
+_ELLIPSIS = "…"
 CUSTOMER_TEMPLATES = frozenset({"account", "transactional", "letter", "newsletter"})
 HTML_LIMIT = 100 * 1024
 FILE_LIMIT = 10 * 1024 * 1024
@@ -260,8 +261,7 @@ def _message_findings(
     else:
         if len(subject) > SUBJECT_LIMIT:
             findings.append(f"{name}: subject is longer than 120 characters")
-        bare_subject = subject[len(_STAGING_PREFIX) :]
-        if row["production_subject"] != bare_subject:
+        if subject != _staging_subject(row["production_subject"]):
             findings.append(f"{name}: production subject does not match the message")
     bare = _bare_address(str(message.get("From", "")))
     if bare.lower() not in senders:
@@ -317,6 +317,14 @@ def _to_is_placeholder(message: EmailMessage) -> bool:
         return False
     addresses = _addresses(str(values[0]))
     return addresses == [PLACEHOLDER.lower()]
+
+
+def _staging_subject(production: str) -> str:
+    """The subject the kit writes: the prefix, then a clip to 120 characters."""
+    staged = _STAGING_PREFIX + production
+    if len(staged) <= SUBJECT_LIMIT:
+        return staged
+    return staged[: SUBJECT_LIMIT - 1] + _ELLIPSIS
 
 
 def _bare_address(value: str) -> str:

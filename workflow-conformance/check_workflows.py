@@ -85,8 +85,8 @@ def _marker(line: str) -> str:
 
 _ACTION_PIN = re.compile(
     r"lx-software-ltd/actions/(?P<name>[A-Za-z0-9_.-]+)@"
-    r"(?:[0-9a-f]{40}|ACTIONS_PIN)"
-    r"(?:[ \t]+# main (?:[0-9]{4}-[0-9]{2}-[0-9]{2}|DATE))?"
+    r"(?:[0-9a-f]{40}|ACTIONS_PIN|<sha>)"
+    r"(?:[ \t]+# main (?:[0-9]{4}-[0-9]{2}-[0-9]{2}|DATE|<date>))?"
 )
 
 
