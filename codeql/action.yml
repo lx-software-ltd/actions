@@ -20,6 +20,12 @@ inputs:
     description: Analyze category. Empty omits the input.
     required: false
     default: ""
+  upload:
+    description: >-
+      When false, do not upload SARIF. The remaining results are listed and
+      fail the step. A private repository without Code Security uses this.
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -29,6 +35,13 @@ runs:
       shell: bash
       run: |
         echo "codeql: language is required" >&2
+        exit 1
+
+    - name: Require a known upload value
+      if: inputs.upload != 'true' && inputs.upload != 'false'
+      shell: bash
+      run: |
+        echo "codeql: upload must be true or false" >&2
         exit 1
 
     - name: Select the query suite
@@ -81,16 +94,23 @@ runs:
       run: bash "$GITHUB_ACTION_PATH/filter_results.sh"
 
     - name: Upload SARIF results
-      if: success() && inputs.language != '' && inputs.category == ''
+      if: success() && inputs.language != '' && inputs.upload == 'true' && inputs.category == ''
       uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         sarif_file: ${{ github.workspace }}/.codeql-sarif
         wait-for-processing: false
 
     - name: Upload SARIF results with a category
-      if: success() && inputs.language != '' && inputs.category != ''
+      if: success() && inputs.language != '' && inputs.upload == 'true' && inputs.category != ''
       uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         sarif_file: ${{ github.workspace }}/.codeql-sarif
         category: ${{ inputs.category }}
         wait-for-processing: false
+
+    - name: Report results without an upload
+      if: success() && inputs.language != '' && inputs.upload == 'false'
+      shell: bash
+      env:
+        SARIF_DIR: ${{ github.workspace }}/.codeql-sarif
+      run: python3 "$GITHUB_ACTION_PATH/report_results.py"
