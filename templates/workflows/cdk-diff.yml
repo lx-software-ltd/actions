@@ -68,7 +68,9 @@ jobs:
         with:
           account-id: ${{ secrets.AWS_ACCOUNT_ID }}
           region: ${{ steps.region.outputs.region }}
-          role-name: GitHubActionsRole
+          # template:set
+          role-name: ExampleDeployRole
+          # template:end
           required: "true"
 
       - name: Set up QEMU for arm64 Lambda bundling

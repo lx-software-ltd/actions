@@ -59,6 +59,9 @@ jobs:
         with:
           account-id: ${{ secrets.AWS_ACCOUNT_ID }}
           region: ${{ vars.AWS_REGION }}
+          # template:set
+          role-name: ExampleDeployRole
+          # template:end
 
       # template:optional admin-stack-settings
       - name: Read admin SPA settings

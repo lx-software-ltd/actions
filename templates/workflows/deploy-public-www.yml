@@ -52,6 +52,9 @@ jobs:
         with:
           account-id: ${{ secrets.AWS_ACCOUNT_ID }}
           region: ${{ vars.AWS_REGION }}
+          # template:set
+          role-name: ExampleDeployRole
+          # template:end
 
       - name: Deploy public website
         uses: lx-software-ltd/actions/s3-cloudfront-deploy@8b75c2c3e18a96ffae1ac4f99e3dceb4821a1faf # main 2026-11-24
