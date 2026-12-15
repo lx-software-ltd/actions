@@ -40,6 +40,10 @@ class SyncError(Exception):
     """The sync cannot run."""
 
 
+class MissingStack(Exception):
+    """The named stack is not in the account."""
+
+
 def _run_aws(command: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, check=False, capture_output=True, text=True)
 
@@ -174,7 +178,9 @@ def _invalidate(run_aws: Runner, distribution: str, dry_run: bool) -> None:
         ]
     )
     if result.returncode != 0:
-        raise SyncError(_redact(result.stderr or result.stdout or "invalidation failed"))
+        raise SyncError(
+            _redact(result.stderr or result.stdout or "invalidation failed")
+        )
     print(f"Invalidating CloudFront distribution {distribution}")
 
 
@@ -195,8 +201,14 @@ def _prune_root(run_aws: Runner, bucket: str, desired: set[str]) -> None:
         ]
     )
     if listed.returncode != 0:
-        raise SyncError(_redact(listed.stderr or listed.stdout or "bucket listing failed"))
-    keys = [key for key in listed.stdout.replace("\t", "\n").splitlines() if key and "/" not in key]
+        raise SyncError(
+            _redact(listed.stderr or listed.stdout or "bucket listing failed")
+        )
+    keys = [
+        key
+        for key in listed.stdout.replace("\t", "\n").splitlines()
+        if key and "/" not in key
+    ]
     for key in keys:
         if key in desired:
             continue
@@ -315,7 +327,9 @@ def _prefix_exists(run_aws: Runner, bucket: str, prefix: str) -> bool:
         ]
     )
     if listed.returncode != 0:
-        raise SyncError(_redact(listed.stderr or listed.stdout or "release listing failed"))
+        raise SyncError(
+            _redact(listed.stderr or listed.stdout or "release listing failed")
+        )
     count = (listed.stdout or "").strip()
     return count not in {"", "0", "None"}
 
@@ -430,7 +444,9 @@ def _write_release_marker(
             command.extend(["--content-type", content_type])
         result = run_aws(command)
         if result.returncode != 0:
-            raise SyncError(_redact(result.stderr or result.stdout or "release marker failed"))
+            raise SyncError(
+                _redact(result.stderr or result.stdout or "release marker failed")
+            )
     finally:
         path.unlink(missing_ok=True)
 
@@ -509,7 +525,14 @@ def _deploy_public_routes(
         if path.name == "index.html":
             continue
         key = path.name[: -len(".html")]
-        _cp(run_aws, path, bucket, key, _cache_routes(key), _content_type_routes(path.name))
+        _cp(
+            run_aws,
+            path,
+            bucket,
+            key,
+            _cache_routes(key),
+            _content_type_routes(path.name),
+        )
     print("Uploading unhashed public directories")
     for directory in sorted(item for item in source.iterdir() if item.is_dir()):
         if directory.name in {"assets", "media"}:
@@ -517,7 +540,14 @@ def _deploy_public_routes(
         files = sorted(path for path in directory.rglob("*") if path.is_file())
         for path in files:
             key = path.relative_to(source).as_posix()
-            _cp(run_aws, path, bucket, key, _cache_routes(key), _content_type_routes(path.name))
+            _cp(
+                run_aws,
+                path,
+                bucket,
+                key,
+                _cache_routes(key),
+                _content_type_routes(path.name),
+            )
     print("Pruning retired hashed assets")
     _sync(
         run_aws,
@@ -635,7 +665,9 @@ def deploy(
     if prefix_name and profile != "next-site":
         raise SyncError("delete-prefix requires profile next-site")
     if dry_run:
-        print("Dry run: every s3 command uses --dryrun and CloudFront is not invalidated.")
+        print(
+            "Dry run: every s3 command uses --dryrun and CloudFront is not invalidated."
+        )
         run_aws = _dry_run_runner(run_aws)
     if profile == "maintenance":
         if not source.is_dir():
@@ -718,7 +750,9 @@ def deploy(
         _invalidate(run_aws, distribution, dry_run)
         return
     if chosen_release or staging_robots or release_marker:
-        raise SyncError("release-id and staging-robots require profile next-site or maintenance")
+        raise SyncError(
+            "release-id and staging-robots require profile next-site or maintenance"
+        )
     if profile == "public-hashed":
         if not source.is_dir():
             raise SyncError(f"Build output not found at {source}")
@@ -749,6 +783,7 @@ def resolve_destination(
     bucket_output: str,
     distribution_output: str,
     run_aws: Runner,
+    allow_missing: bool = False,
 ) -> tuple[str, str]:
     """Return the bucket and distribution. A stack replaces both."""
     if not stack.strip():
@@ -763,6 +798,15 @@ def resolve_destination(
     completed = run_aws(stack_command(chosen_stack, chosen_region))
     if completed.returncode != 0:
         detail = redact((completed.stderr or "") + (completed.stdout or "")).strip()
+        if "AccessDenied" in detail:
+            message = f"Could not read stack {chosen_stack} in {chosen_region}."
+            if detail:
+                message = f"{message} {detail}"
+            raise SyncError(message)
+        if allow_missing and "does not exist" in detail.lower():
+            raise MissingStack(
+                f"Stack {chosen_stack} does not exist in {chosen_region}."
+            )
         message = f"Could not read stack {chosen_stack} in {chosen_region}."
         if detail:
             message = f"{message} {detail}"
@@ -797,10 +841,16 @@ def main(run_aws: Runner = _run_aws) -> int:
             distribution=distribution,
             stack=os.environ.get("STACK", ""),
             region=os.environ.get("AWS_REGION", ""),
-            bucket_output=os.environ.get("BUCKET_OUTPUT", "") or "PublicWebsiteBucketName",
+            bucket_output=os.environ.get("BUCKET_OUTPUT", "")
+            or "PublicWebsiteBucketName",
             distribution_output=os.environ.get("DISTRIBUTION_OUTPUT", ""),
             run_aws=run_aws,
+            allow_missing=os.environ.get("ALLOW_MISSING", "false").strip().lower()
+            == "true",
         )
+    except MissingStack as error:
+        print(f"::notice::{error}")
+        return 0
     except SyncError as error:
         print(str(error), file=sys.stderr)
         return 1

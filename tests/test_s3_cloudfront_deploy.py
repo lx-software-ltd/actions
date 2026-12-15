@@ -19,7 +19,9 @@ import s3_sync  # noqa: E402
 
 
 def _ok(stdout: str = "") -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess(args=["aws"], returncode=0, stdout=stdout, stderr="")
+    return subprocess.CompletedProcess(
+        args=["aws"], returncode=0, stdout=stdout, stderr=""
+    )
 
 
 class SyncProfileTest(unittest.TestCase):
@@ -64,7 +66,9 @@ class SyncProfileTest(unittest.TestCase):
     def test_a_failed_root_listing_fails_the_deploy(self) -> None:
         def run_aws(command: list[str]) -> subprocess.CompletedProcess[str]:
             if command[1:3] == ["s3api", "list-objects-v2"]:
-                return subprocess.CompletedProcess(args=command, returncode=1, stdout="", stderr="AccessDenied")
+                return subprocess.CompletedProcess(
+                    args=command, returncode=1, stdout="", stderr="AccessDenied"
+                )
             return _ok()
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -81,7 +85,9 @@ class SyncProfileTest(unittest.TestCase):
                 )
         self.assertIn("AccessDenied", str(caught.exception))
 
-    def test_admin_hashed_skips_content_type_on_other_files_and_does_not_prune(self) -> None:
+    def test_admin_hashed_skips_content_type_on_other_files_and_does_not_prune(
+        self,
+    ) -> None:
         calls: list[list[str]] = []
 
         def run_aws(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -100,7 +106,9 @@ class SyncProfileTest(unittest.TestCase):
                 run_aws=run_aws,
             )
         self.assertFalse(any(call[1] == "s3api" for call in calls))
-        self.assertFalse(any(call[1:3] == ["cloudfront", "create-invalidation"] for call in calls))
+        self.assertFalse(
+            any(call[1:3] == ["cloudfront", "create-invalidation"] for call in calls)
+        )
         favicon = next(call for call in calls if call[4].endswith("/favicon.ico"))
         self.assertNotIn("--content-type", favicon)
         self.assertIn("public,max-age=31536000,immutable", favicon)
@@ -197,7 +205,9 @@ class SyncProfileTest(unittest.TestCase):
         self.assertTrue(all("--content-type" not in call for call in asset_syncs))
 
         def header(dest: str, name: str) -> str:
-            matches = [call for call in calls if call[1:3] == ["s3", "cp"] and call[4] == dest]
+            matches = [
+                call for call in calls if call[1:3] == ["s3", "cp"] and call[4] == dest
+            ]
             self.assertEqual(len(matches), 1, dest)
             call = matches[0]
             self.assertIn(name, call, dest)
@@ -207,12 +217,16 @@ class SyncProfileTest(unittest.TestCase):
             header("s3://site-bucket/app.js", "--content-type"),
             "text/javascript; charset=utf-8",
         )
-        self.assertEqual(header("s3://site-bucket/app.js", "--cache-control"), "no-cache")
+        self.assertEqual(
+            header("s3://site-bucket/app.js", "--cache-control"), "no-cache"
+        )
         self.assertEqual(
             header("s3://site-bucket/app.css", "--content-type"),
             "text/css; charset=utf-8",
         )
-        self.assertEqual(header("s3://site-bucket/app.css", "--cache-control"), "no-cache")
+        self.assertEqual(
+            header("s3://site-bucket/app.css", "--cache-control"), "no-cache"
+        )
         self.assertEqual(
             header("s3://site-bucket/images/widget.js", "--content-type"),
             "text/javascript; charset=utf-8",
@@ -286,12 +300,19 @@ class SyncProfileTest(unittest.TestCase):
                 return _ok("index.html\told.txt\n")
             if command[1:3] == ["s3", "rm"]:
                 return _ok("(dryrun) delete: s3://site-bucket/old.txt\n")
-            return _ok("(dryrun) upload: dist/index.html to s3://site-bucket/index.html\n")
+            return _ok(
+                "(dryrun) upload: dist/index.html to s3://site-bucket/index.html\n"
+            )
 
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp)
             self._tree(source)
-            with mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))):
+            with mock.patch(
+                "builtins.print",
+                side_effect=lambda *args, **kwargs: printed.append(
+                    " ".join(map(str, args))
+                ),
+            ):
                 s3_sync.deploy(
                     source=source,
                     bucket="site-bucket",
@@ -304,10 +325,14 @@ class SyncProfileTest(unittest.TestCase):
         s3_calls = [call for call in calls if call[1] == "s3"]
         self.assertTrue(s3_calls)
         self.assertTrue(all(call[3] == "--dryrun" for call in s3_calls))
-        self.assertTrue(any(call[1:3] == ["s3api", "list-objects-v2"] for call in calls))
+        self.assertTrue(
+            any(call[1:3] == ["s3api", "list-objects-v2"] for call in calls)
+        )
         self.assertFalse(any(call[1] == "cloudfront" for call in calls))
         self.assertIn("(dryrun) delete: s3://site-bucket/old.txt", "\n".join(printed))
-        self.assertTrue(any("skipping CloudFront invalidation" in line for line in printed))
+        self.assertTrue(
+            any("skipping CloudFront invalidation" in line for line in printed)
+        )
 
     def test_main_reads_the_profile_from_the_environment(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -330,8 +355,14 @@ class SyncProfileTest(unittest.TestCase):
                 "Stacks": [
                     {
                         "Outputs": [
-                            {"OutputKey": "PublicWebsiteBucketName", "OutputValue": "from-stack"},
-                            {"OutputKey": "PublicWebsiteDistributionId", "OutputValue": "E999"},
+                            {
+                                "OutputKey": "PublicWebsiteBucketName",
+                                "OutputValue": "from-stack",
+                            },
+                            {
+                                "OutputKey": "PublicWebsiteDistributionId",
+                                "OutputValue": "E999",
+                            },
                         ]
                     }
                 ]
@@ -364,7 +395,10 @@ class SyncProfileTest(unittest.TestCase):
                 "Stacks": [
                     {
                         "Outputs": [
-                            {"OutputKey": "PublicWebsiteBucketName", "OutputValue": "from-stack"}
+                            {
+                                "OutputKey": "PublicWebsiteBucketName",
+                                "OutputValue": "from-stack",
+                            }
                         ]
                     }
                 ]
@@ -383,6 +417,91 @@ class SyncProfileTest(unittest.TestCase):
             self.assertEqual(distribution, "")
             self.assertIn("::warning::", printed.getvalue())
             self.assertIn("CloudFront invalidation will be skipped", printed.getvalue())
+
+    def test_a_missing_stack_is_skipped_when_allowed(self) -> None:
+        calls: list[list[str]] = []
+
+        def run_aws(command: list[str]) -> subprocess.CompletedProcess[str]:
+            calls.append(command)
+            return subprocess.CompletedProcess(
+                args=command,
+                returncode=254,
+                stdout="",
+                stderr="An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id runcxo-staging-site does not exist",
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            self._tree(source)
+            env = {
+                "SOURCE": str(source),
+                "STACK": "runcxo-staging-site",
+                "AWS_REGION": "us-east-1",
+                "ALLOW_MISSING": "true",
+                "PROFILE": "public-hashed",
+            }
+            with mock.patch.dict("os.environ", env, clear=False):
+                with mock.patch("sys.stdout", new_callable=io.StringIO) as printed:
+                    code = s3_sync.main(run_aws)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], "cloudformation")
+        self.assertIn("does not exist", printed.getvalue())
+        self.assertIn("::notice::", printed.getvalue())
+
+    def test_a_missing_stack_still_fails_when_missing_is_refused(self) -> None:
+        def run_aws(command: list[str]) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(
+                args=command,
+                returncode=254,
+                stdout="",
+                stderr="Stack with id runcxo-staging-site does not exist",
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            self._tree(source)
+            env = {
+                "SOURCE": str(source),
+                "STACK": "runcxo-staging-site",
+                "AWS_REGION": "us-east-1",
+                "ALLOW_MISSING": "false",
+                "PROFILE": "public-hashed",
+            }
+            with mock.patch.dict("os.environ", env, clear=False):
+                with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                    code = s3_sync.main(run_aws)
+        self.assertEqual(code, 1)
+        self.assertIn("does not exist", err.getvalue())
+
+    def test_access_denied_still_fails_when_missing_is_allowed(self) -> None:
+        def run_aws(command: list[str]) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(
+                args=command,
+                returncode=254,
+                stdout="",
+                stderr=(
+                    "An error occurred (AccessDenied) when calling the "
+                    "DescribeStacks operation: User is not authorized"
+                ),
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            self._tree(source)
+            env = {
+                "SOURCE": str(source),
+                "STACK": "runcxo-staging-site",
+                "AWS_REGION": "us-east-1",
+                "ALLOW_MISSING": "true",
+                "PROFILE": "public-hashed",
+            }
+            with mock.patch.dict("os.environ", env, clear=False):
+                with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                    code = s3_sync.main(run_aws)
+        self.assertEqual(code, 1)
+        self.assertIn("AccessDenied", err.getvalue())
+        self.assertNotIn("::notice::", err.getvalue())
 
     def test_next_site_copies_a_release_and_writes_robots(self) -> None:
         calls: list[list[str]] = []
@@ -416,7 +535,13 @@ class SyncProfileTest(unittest.TestCase):
         self.assertIn("landing-pages-manifest.json", syncs[1])
         self.assertIn("public, max-age=300, must-revalidate", syncs[1])
         self.assertIn("--delete", syncs[1])
-        self.assertTrue(any(call[4].endswith("/releases/2026.11.24") for call in syncs if len(call) > 4))
+        self.assertTrue(
+            any(
+                call[4].endswith("/releases/2026.11.24")
+                for call in syncs
+                if len(call) > 4
+            )
+        )
         marker = [call for call in calls if call[-1].endswith("latest-release-id.txt")]
         self.assertEqual(len(marker), 1)
         self.assertNotIn("--cache-control", marker[0])
@@ -568,7 +693,9 @@ class SyncProfileTest(unittest.TestCase):
                     release_id="bad id",
                 )
 
-    def test_delete_prefix_runs_between_the_asset_sync_and_the_document_sync(self) -> None:
+    def test_delete_prefix_runs_between_the_asset_sync_and_the_document_sync(
+        self,
+    ) -> None:
         calls: list[list[str]] = []
 
         def run_aws(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -597,7 +724,13 @@ class SyncProfileTest(unittest.TestCase):
             removals,
             [
                 ["aws", "s3", "rm", "s3://site-bucket/fixtures/", "--recursive"],
-                ["aws", "s3", "rm", "s3://site-bucket/releases/2026.11.24/fixtures/", "--recursive"],
+                [
+                    "aws",
+                    "s3",
+                    "rm",
+                    "s3://site-bucket/releases/2026.11.24/fixtures/",
+                    "--recursive",
+                ],
             ],
         )
         for call in calls:
@@ -640,8 +773,12 @@ class SyncProfileTest(unittest.TestCase):
                 ("s3", "sync"),
             ],
         )
-        self.assertEqual(calls[3], ["aws", "s3", "rm", "s3://site-bucket/fixtures/", "--recursive"])
-        self.assertEqual(calls[2][3], "s3://staging-bucket/releases/2026.11.24/_next/static")
+        self.assertEqual(
+            calls[3], ["aws", "s3", "rm", "s3://site-bucket/fixtures/", "--recursive"]
+        )
+        self.assertEqual(
+            calls[2][3], "s3://staging-bucket/releases/2026.11.24/_next/static"
+        )
         self.assertEqual(calls[2][4], "s3://site-bucket/_next/static")
         self.assertEqual(calls[4].count("fixtures/*"), 1)
         self.assertIn("--delete", calls[4])
@@ -665,7 +802,9 @@ class SyncProfileTest(unittest.TestCase):
                 run_aws=run_aws,
                 delete_prefix="fixtures",
             )
-        self.assertEqual(calls[0], ["aws", "s3", "rm", "s3://site-bucket/fixtures/", "--recursive"])
+        self.assertEqual(
+            calls[0], ["aws", "s3", "rm", "s3://site-bucket/fixtures/", "--recursive"]
+        )
         self.assertEqual(calls[1][1:3], ["s3", "sync"])
         self.assertEqual(calls[1].count("fixtures/*"), 1)
 
@@ -772,7 +911,16 @@ class SyncProfileTest(unittest.TestCase):
         removal = [call for call in calls if call[2] == "rm"]
         self.assertEqual(
             removal,
-            [["aws", "s3", "rm", "--dryrun", "s3://site-bucket/fixtures/", "--recursive"]],
+            [
+                [
+                    "aws",
+                    "s3",
+                    "rm",
+                    "--dryrun",
+                    "s3://site-bucket/fixtures/",
+                    "--recursive",
+                ]
+            ],
         )
 
     def test_a_failed_prefix_delete_fails_the_deploy(self) -> None:
@@ -829,5 +977,7 @@ class SyncProfileTest(unittest.TestCase):
             }
             with mock.patch.dict(os.environ, env, clear=False):
                 self.assertEqual(s3_sync.main(run_aws), 0)
-        self.assertEqual(calls[0], ["aws", "s3", "rm", "s3://site-bucket/fixtures/", "--recursive"])
+        self.assertEqual(
+            calls[0], ["aws", "s3", "rm", "s3://site-bucket/fixtures/", "--recursive"]
+        )
         self.assertIn("fixtures/*", calls[1])
