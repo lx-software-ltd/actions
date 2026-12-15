@@ -128,4 +128,4 @@ The send-only role allows `ses:SendEmail` and `ses:SendRawEmail` only when every
 
 Each product stores the test inbox in its own repository secret, `CDK_PARAM_MAIL_PREVIEW_TO`, and its workflow reads that secret.
 
-The workflow runs on `workflow_dispatch` only. `send` runs when that dispatch is from `main` and `MAIL_PREVIEW_ROLE_NAME` is set. A dispatch from another branch renders the gallery.
+The workflow runs on `workflow_dispatch` and on a pull request that changes that product's mail paths. `send` runs when the dispatch is from `main` and `MAIL_PREVIEW_ROLE_NAME` is set. A pull request renders the gallery. A dispatch from another branch renders the gallery. `cancel-in-progress` is true for a pull request, so a later pull request replaces the running render. A dispatch waits. The concurrency group keeps the running job and one waiting run, and a later dispatch replaces the waiting run.

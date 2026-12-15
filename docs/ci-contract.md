@@ -33,7 +33,7 @@ These check and deploy workflows match `templates/workflows/`. The comparison ig
 | `promote-public-www.yml` | `prepare`, `promote` | `main` only, `environment: production`. siutindei also runs at 04:00 Hong Kong time |
 | `deploy-ios.yml` | `build-and-deploy` | `main` only, `macos-26`, `environment: production` |
 | `deploy-mobile.yml` | `build-and-deploy` | `main` only, `environment: production` |
-| `mail-preview.yml` | `render`, `send` | `workflow_dispatch` only. `send` runs on `main` when `MAIL_PREVIEW_ROLE_NAME` is set. Not a required check |
+| `mail-preview.yml` | `render`, `send` | `workflow_dispatch`, and pull requests that touch mail code. `send` runs on a dispatch from `main` when `MAIL_PREVIEW_ROLE_NAME` is set. A pull request renders the gallery. Not a required check |
 
 The `batch` job sets `actions: write`, `contents: write`, and `pull-requests: write` at job level.
 
@@ -113,9 +113,9 @@ These are not workflow text. A block that exists only in some repositories is a 
 | `edge-verify` | `scripts/deploy/report_public_www_edge_verify.sh` | evolvesprouts |
 | `staged-release` | `scripts/deploy/deploy-public-www.sh` | evolvesprouts, siutindei |
 | `public-api-keys` | `scripts/deploy/create-api-key.sh` | findingalpha, lx-software |
-| `mail-preview` | `scripts/mail/export_previews.py` | none |
+| `mail-preview` | `scripts/mail/export_previews.py` | evolvesprouts, lx-software, siutindei |
 
-`deploy-backend.yml` offers `destroy_before_deploy` for `migration-recovery`. That probe is the stack-invariant check, present in the only repository that passes `destroy`. `force_migration_run` and `run_seed_data` follow `database`. `deploy-ios.yml` and `deploy-mobile.yml` follow `mobile`. The staged public-site workflows follow `staged-release`. `deploy-public-www.yml` follows `!staged-release`. `manage-api-keys.yml` follows `public-api-keys`. `mail-preview.yml` follows `mail-preview`. Its render job sets up Python with a requirements file and installs that file before the export. The mail-preview action pin is filled once the action is on main. A workflow with no template is listed in `templates/untemplated-workflows.txt`.
+`deploy-backend.yml` offers `destroy_before_deploy` for `migration-recovery`. That probe is the stack-invariant check, present in the only repository that passes `destroy`. `force_migration_run` and `run_seed_data` follow `database`. `deploy-ios.yml` and `deploy-mobile.yml` follow `mobile`. The staged public-site workflows follow `staged-release`. `deploy-public-www.yml` follows `!staged-release`. `manage-api-keys.yml` follows `public-api-keys`. `mail-preview.yml` follows `mail-preview`. Its render job sets up Python with a requirements file and installs that file before the export. The three repositories with `scripts/mail/export_previews.py` carry the workflow. A workflow with no template is listed in `templates/untemplated-workflows.txt`.
 
 ## This repository
 

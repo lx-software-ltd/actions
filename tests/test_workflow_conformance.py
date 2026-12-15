@@ -1286,15 +1286,22 @@ class MailPreviewTemplateTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertTrue(text.startswith("# template:if-present mail-preview\n"))
-        self.assertIn("\n  workflow_dispatch:\n", text)
-        self.assertNotIn("\n  pull_request:\n", text)
-        self.assertNotIn("\n  push:\n", text)
-        self.assertNotIn("\n  schedule:\n", text)
-        self.assertIn("\n  cancel-in-progress: false\n", text)
+        on_block = text.split("\npermissions:", 1)[0]
+        self.assertIsNotNone(re.search(r"(?m)^\s*workflow_dispatch\s*:", on_block))
+        self.assertIsNotNone(re.search(r"(?m)^\s*pull_request\s*:", on_block))
+        self.assertIsNone(re.search(r"(?m)^\s*push\s*:", on_block))
+        self.assertIsNone(re.search(r"(?m)^\s*schedule\s*:", on_block))
+        self.assertIsNotNone(
+            re.search(
+                r"cancel-in-progress:\s*\$\{\{\s*github\.event_name == 'pull_request'\s*\}\}",
+                text,
+            )
+        )
         self.assertIn(
             "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
             text,
         )
+        self.assertNotIn("github.event_name != 'pull_request'", text)
         self.assertEqual(checker._set_block_violations(text), [])
         unmarked = "\n".join(checker._unmarked_lines(text))
         self.assertIsNone(
