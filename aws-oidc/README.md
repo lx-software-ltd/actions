@@ -12,7 +12,7 @@ Pass the account id from a secret: `secrets.AWS_ACCOUNT_ID`. GitHub masks a secr
 | --- | --- | --- | --- |
 | `account-id` | yes | | Account id. Pass `secrets.AWS_ACCOUNT_ID`. |
 | `region` | yes | | Region. Pass `vars.AWS_REGION`. |
-| `role-name` | no | `GitHubActionsRole` | Role in that account. |
+| `role-name` | no | `GitHubActionsRole` | Role in that account. The deploy templates pass `env.DEPLOY_ROLE_NAME` and fall back to `GitHubActionsRole` when that block is empty. |
 | `required` | no | `true` | `false` sets `ready` to false and warns when the account id or region is empty. `true` fails the step. |
 
 There is no subject input. When the account and region are set, the action requests the job token and reads its `sub` claim. The claim must be the ID form `repo:<org>@<org-id>/<repo>@<repo-id>:<claim>`. The name form fails, and so does a trust-policy pattern such as `*`. The error prints the token's `sub`.
