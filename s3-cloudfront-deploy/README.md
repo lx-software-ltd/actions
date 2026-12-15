@@ -13,7 +13,7 @@ Syncs a built site to a bucket and invalidates CloudFront. The job needs AWS cre
 | `next-site` | `_next/static` with `public, max-age=31536000, immutable`, then an optional `delete-prefix`, then the other files with `public, max-age=300, must-revalidate` and `--delete`. The document sync excludes `_next/static/*` and `releases/*`. |
 | `maintenance` | One sync with `no-store, max-age=0`, `--delete`, and `--exclude releases/*`. `maintenance-assets` syncs that directory first with its own cache, then excludes it. |
 
-An empty `distribution-id` skips the invalidation. A missing distribution output prints a warning and then skips it. A missing bucket output fails the deploy.
+An empty `distribution-id` skips the invalidation. A missing distribution output prints a warning and then skips it. A missing bucket output fails the deploy. `allow-missing: true` skips the sync when `DescribeStacks` says the stack does not exist. `AccessDenied` still fails.
 
 `dry-run: true` adds `--dryrun` to every `aws s3` command and does not create an invalidation. The planned uploads and deletes are printed. IndexNow is not called.
 
@@ -24,6 +24,7 @@ An empty `distribution-id` skips the invalidation. A missing distribution output
 | `source` | except promote | empty | Build directory. Empty when `promote-from` is set. |
 | `bucket` | no | empty | Destination bucket. Empty when `stack` is set. |
 | `stack` | no | empty | Stack whose outputs name the bucket and distribution. |
+| `allow-missing` | no | `false` | Skip when that stack does not exist. |
 | `region` | no | empty | Region for that stack read. |
 | `bucket-output` | no | `PublicWebsiteBucketName` | Output key for the bucket. |
 | `distribution-output` | no | `PublicWebsiteDistributionId` | Output key for the distribution. |

@@ -54,6 +54,12 @@ inputs:
       from pinging. INDEXNOW_DISABLED=1 still skips the ping.
     required: false
     default: "false"
+  allow-missing:
+    description: >-
+      When true, a stack that does not exist skips the sync and the
+      job succeeds. AccessDenied still fails.
+    required: false
+    default: "false"
   dry-run:
     description: >-
       Pass --dryrun to every aws s3 command and skip the CloudFront
@@ -141,6 +147,7 @@ runs:
         BUCKET: ${{ inputs.bucket }}
         DISTRIBUTION_ID: ${{ inputs.distribution-id }}
         STACK: ${{ inputs.stack }}
+        ALLOW_MISSING: ${{ inputs.allow-missing }}
         AWS_REGION: ${{ inputs.region }}
         BUCKET_OUTPUT: ${{ inputs.bucket-output }}
         DISTRIBUTION_OUTPUT: ${{ inputs.distribution-output }}
