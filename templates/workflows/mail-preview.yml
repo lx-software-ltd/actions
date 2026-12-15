@@ -12,13 +12,6 @@ on:
     paths:
       # template:set
       # template:end
-  push:
-    branches: ["main"]
-    paths:
-      # template:set
-      # template:end
-  schedule:
-    - cron: "30 1 * * 1"
 
 permissions:
   contents: read
@@ -63,7 +56,7 @@ jobs:
 
   send:
     needs: render
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.MAIL_PREVIEW_ROLE_NAME != ''
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.MAIL_PREVIEW_ROLE_NAME != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     environment: mail-preview
