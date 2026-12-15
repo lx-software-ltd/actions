@@ -128,4 +128,4 @@ The send-only role allows `ses:SendEmail` and `ses:SendRawEmail` only when every
 
 Each product stores the test inbox in its own repository secret, `CDK_PARAM_MAIL_PREVIEW_TO`, and its workflow reads that secret.
 
-Send runs on Monday at 09:30 HKT (`30 1 * * 1`), on a push to `main` that changes that product's mail paths, and on `workflow_dispatch`. A pull request renders the gallery and does not send.
+The workflow runs on `workflow_dispatch` only. `send` runs when that dispatch is from `main` and `MAIL_PREVIEW_ROLE_NAME` is set. A dispatch from another branch renders the gallery.

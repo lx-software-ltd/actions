@@ -33,7 +33,7 @@ These check and deploy workflows match `templates/workflows/`. The comparison ig
 | `promote-public-www.yml` | `prepare`, `promote` | `main` only, `environment: production`. siutindei also runs at 04:00 Hong Kong time |
 | `deploy-ios.yml` | `build-and-deploy` | `main` only, `macos-26`, `environment: production` |
 | `deploy-mobile.yml` | `build-and-deploy` | `main` only, `environment: production` |
-| `mail-preview.yml` | `render`, `send` | `workflow_dispatch`, pull requests and pushes to `main` that touch mail code, Monday 09:30 Hong Kong time. `send` runs on `main` when `MAIL_PREVIEW_ROLE_NAME` is set. Not a required check |
+| `mail-preview.yml` | `render`, `send` | `workflow_dispatch` only. `send` runs on `main` when `MAIL_PREVIEW_ROLE_NAME` is set. Not a required check |
 
 The `batch` job sets `actions: write`, `contents: write`, and `pull-requests: write` at job level.
 

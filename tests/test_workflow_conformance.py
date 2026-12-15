@@ -185,7 +185,9 @@ class WorkflowConformanceTest(unittest.TestCase):
             )
             self.assertIn("# template:set", lint)
             (root / ".github" / "workflows" / "lint.yml").write_text(
-                lint.replace("      - lint-python\n", "          example-field: example-value\n"),
+                lint.replace(
+                    "      - lint-python\n", "          example-field: example-value\n"
+                ),
                 encoding="utf-8",
             )
             found = checker.findings(root, "producer")
@@ -846,19 +848,32 @@ class TemplateComparisonTest(unittest.TestCase):
             "# template:end\n"
         )
         found = checker.compare_template("lint.yml", template, product)
-        for snippet in ("- name:", "continue-on-error:", "type:", "options:", "needs:", "if:"):
+        for snippet in (
+            "- name:",
+            "continue-on-error:",
+            "type:",
+            "options:",
+            "needs:",
+            "if:",
+        ):
             self.assertTrue(any(snippet in item for item in found), found)
 
     def test_a_value_block_cannot_copy_the_template_sample(self) -> None:
         template = "name: shared\n# template:set\nstack: stack-name\n# template:end\n"
         copied = "name: shared\n# template:set\nstack: stack-name\n# template:end\n"
         found = checker.compare_template("deploy-backend.yml", template, copied)
-        self.assertTrue(any("copies the template sample" in item for item in found), found)
+        self.assertTrue(
+            any("copies the template sample" in item for item in found), found
+        )
         own = "name: shared\n# template:set\nstack: evolvesprouts-public-www\n# template:end\n"
-        self.assertEqual(checker.compare_template("deploy-backend.yml", template, own), [])
+        self.assertEqual(
+            checker.compare_template("deploy-backend.yml", template, own), []
+        )
         empty = "name: shared\n# template:set\n# template:end\n"
         blank = "name: shared\n# template:set\n\n# template:end\n"
-        self.assertEqual(checker.compare_template("deploy-backend.yml", empty, blank), [])
+        self.assertEqual(
+            checker.compare_template("deploy-backend.yml", empty, blank), []
+        )
 
     def test_a_joined_product_name_is_unmarked_text(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -868,7 +883,9 @@ class TemplateComparisonTest(unittest.TestCase):
             body = "name: Check\njobs:\n  one:\n    steps:\n      - run: echo evolvesprouts-public-www\n"
             (templates / "lint.yml").write_text(body, encoding="utf-8")
             found = checker.template_findings(root, templates)
-            self.assertTrue(any("evolvesprouts-public-www" in item for item in found), found)
+            self.assertTrue(
+                any("evolvesprouts-public-www" in item for item in found), found
+            )
 
     def test_unclosed_marker_is_a_finding(self) -> None:
         found = checker.compare_template(
@@ -925,7 +942,10 @@ class TemplateContractTest(unittest.TestCase):
             )
             found = checker.template_findings(root, templates)
             self.assertTrue(
-                any("search-fixture" in item and "block count is 0" in item for item in found),
+                any(
+                    "search-fixture" in item and "block count is 0" in item
+                    for item in found
+                ),
                 found,
             )
             (workflows / "lint.yml").write_text(
@@ -945,7 +965,9 @@ class TemplateContractTest(unittest.TestCase):
             )
             found = checker.template_findings(root, templates)
             self.assertFalse(
-                any("search-fixture" in item and "block count" in item for item in found),
+                any(
+                    "search-fixture" in item and "block count" in item for item in found
+                ),
                 found,
             )
             (probe / "sync-activity-search-staging-fixture.sh").unlink()
@@ -1001,7 +1023,9 @@ class TemplateContractTest(unittest.TestCase):
             )
             deploy = root / "scripts" / "deploy"
             deploy.mkdir(parents=True)
-            (deploy / "deploy-public-www.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+            (deploy / "deploy-public-www.sh").write_text(
+                "#!/bin/sh\n", encoding="utf-8"
+            )
             (workflows / "deploy-public-www.yml").write_text(
                 "name: Deploy public\n", encoding="utf-8"
             )
@@ -1084,7 +1108,10 @@ class TemplateContractTest(unittest.TestCase):
                 else:
                     os.environ["CONFORMANCE_REPOSITORY"] = previous
             self.assertTrue(
-                any("deploy-training.yml" in item and "untemplated" in item for item in found),
+                any(
+                    "deploy-training.yml" in item and "untemplated" in item
+                    for item in found
+                ),
                 found,
             )
             os.environ["CONFORMANCE_REPOSITORY"] = "evolvesprouts"
@@ -1129,7 +1156,9 @@ class TemplateContractTest(unittest.TestCase):
             self.assertTrue(any("packages/*" in item for item in found), found)
             self.assertFalse(any("backend/**" in item for item in found), found)
             self.assertFalse(any("keep.json" in item for item in found), found)
-            self.assertTrue(any("!backend/roadmap.json" in item for item in found), found)
+            self.assertTrue(
+                any("!backend/roadmap.json" in item for item in found), found
+            )
 
     def test_a_listed_directory_without_package_json_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1257,6 +1286,15 @@ class MailPreviewTemplateTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertTrue(text.startswith("# template:if-present mail-preview\n"))
+        self.assertIn("\n  workflow_dispatch:\n", text)
+        self.assertNotIn("\n  pull_request:\n", text)
+        self.assertNotIn("\n  push:\n", text)
+        self.assertNotIn("\n  schedule:\n", text)
+        self.assertIn("\n  cancel-in-progress: false\n", text)
+        self.assertIn(
+            "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+            text,
+        )
         self.assertEqual(checker._set_block_violations(text), [])
         unmarked = "\n".join(checker._unmarked_lines(text))
         self.assertIsNone(
@@ -1285,7 +1323,9 @@ class MailPreviewTemplateTest(unittest.TestCase):
             + ("a" * 40)
             + " # main 2026-12-12\n"
         )
-        self.assertEqual(checker.compare_template("mail-preview.yml", template, product), [])
+        self.assertEqual(
+            checker.compare_template("mail-preview.yml", template, product), []
+        )
 
 
 if __name__ == "__main__":
