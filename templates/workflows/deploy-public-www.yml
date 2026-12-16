@@ -8,9 +8,10 @@ on:
   push:
     branches:
       - main
+    # template:set
     paths:
-      - "apps/public_www/**"
-      - ".github/workflows/deploy-public-www.yml"
+      - "apps/example/**"
+    # template:end
 
 permissions:
   contents: read
