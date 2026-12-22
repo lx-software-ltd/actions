@@ -56,14 +56,14 @@ runs:
 
     - name: Initialize CodeQL
       if: inputs.language != '' && inputs.config-file == ''
-      uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         languages: ${{ inputs.language }}
         queries: ${{ steps.queries.outputs.path }}
 
     - name: Initialize CodeQL with a config file
       if: inputs.language != '' && inputs.config-file != ''
-      uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         languages: ${{ inputs.language }}
         queries: ${{ steps.queries.outputs.path }}
@@ -71,7 +71,7 @@ runs:
 
     - name: Perform CodeQL Analysis
       if: inputs.language != '' && inputs.category == ''
-      uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         upload: never
         post-processed-sarif-path: ${{ github.workspace }}/.codeql-sarif
@@ -79,7 +79,7 @@ runs:
 
     - name: Perform CodeQL Analysis with a category
       if: inputs.language != '' && inputs.category != ''
-      uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         category: ${{ inputs.category }}
         upload: never
@@ -95,14 +95,14 @@ runs:
 
     - name: Upload SARIF results
       if: success() && inputs.language != '' && inputs.upload == 'true' && inputs.category == ''
-      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: ${{ github.workspace }}/.codeql-sarif
         wait-for-processing: false
 
     - name: Upload SARIF results with a category
       if: success() && inputs.language != '' && inputs.upload == 'true' && inputs.category != ''
-      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: ${{ github.workspace }}/.codeql-sarif
         category: ${{ inputs.category }}
