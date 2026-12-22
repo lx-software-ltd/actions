@@ -1987,6 +1987,6 @@ jobs:
     steps:
       # Pinned to the merge on main. See the matching comment in lint.yml.
       - name: Require every test job
-        uses: lx-software-ltd/actions/require-jobs@8ed507ce395319e1cb0b1d40d26a5f5897cf211f # main 2026-11-20
+        uses: lx-software-ltd/actions/require-jobs@9d9c8edff267f7386e01f311b9f6fb4fa987a708 # main 2026-11-20
         with:
           needs-json: ${{ toJson(needs) }}
