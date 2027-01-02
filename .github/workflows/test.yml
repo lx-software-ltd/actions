@@ -545,6 +545,7 @@ jobs:
         with:
           rules: fixtures/semgrep/rule.yml
           source: fixtures/semgrep/pass
+          fail-on-findings: "true"
 
   semgrep-fail:
     name: Semgrep fail fixture
@@ -567,6 +568,13 @@ jobs:
           rules: fixtures/semgrep/rule.yml
           source: fixtures/semgrep/fail
           upload: "false"
+          fail-on-findings: "true"
+
+      - name: Expect the action to fail
+        shell: sh
+        env:
+          OUTCOME: ${{ steps.scan.outcome }}
+        run: test "$OUTCOME" = "failure"
 
       - name: Expect findings and a resolved library path
         shell: sh

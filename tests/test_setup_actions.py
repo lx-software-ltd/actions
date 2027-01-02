@@ -215,7 +215,7 @@ class FixtureWorkflowTest(unittest.TestCase):
         ):
             self.assertIn(job, text)
         self.assertEqual(text.count("continue-on-error: true"), 37)
-        self.assertEqual(text.count('test "$OUTCOME" = "failure"'), 36)
+        self.assertEqual(text.count('test "$OUTCOME" = "failure"'), 37)
 
 
 if __name__ == "__main__":

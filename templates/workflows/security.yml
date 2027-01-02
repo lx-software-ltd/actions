@@ -54,6 +54,8 @@ jobs:
         with:
           directory: backend/infrastructure/cdk.out
           config-file: backend/infrastructure/.checkov.yaml
+          # template:set
+          # template:end
 
   codeql:
     permissions:
@@ -188,6 +190,8 @@ jobs:
         with:
           rules: p/python p/javascript p/security-audit p/secrets p/owasp-top-ten
           exclude-rules: yaml.github-actions.security.gha-curl-pipe-shell.gha-curl-pipe-shell
+          # template:set
+          # template:end
 
   security-summary:
     permissions:

@@ -21,6 +21,13 @@ inputs:
     description: When false, do not upload SARIF. Fixtures use this.
     required: false
     default: "true"
+  fail-on-findings:
+    description: >-
+      When true, list the results left after suppressions and fail the
+      step when one remains. A private repository without Code Security
+      uses this with upload off.
+    required: false
+    default: "false"
   category:
     description: SARIF category passed to the upload.
     required: false
@@ -29,6 +36,13 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Require a known fail-on-findings value
+      if: inputs.fail-on-findings != 'true' && inputs.fail-on-findings != 'false'
+      shell: sh
+      run: |
+        echo "semgrep: fail-on-findings must be true or false" >&2
+        exit 1
+
     - name: Run Semgrep
       shell: sh
       env:
@@ -55,3 +69,12 @@ runs:
         sarif_file: semgrep-results.sarif
         category: ".github/workflows/security.yml:semgrep"
         wait-for-processing: false
+
+    - name: Fail on remaining findings
+      if: success() && inputs.fail-on-findings == 'true'
+      shell: sh
+      env:
+        SARIF_FILE: semgrep-results.sarif
+        SARIF_TOOL: Semgrep
+        SARIF_NOTE: fail-on-findings is on.
+      run: python3 "$GITHUB_ACTION_PATH/../lib/report_sarif.py"
