@@ -22,8 +22,8 @@ inputs:
     default: ""
   upload:
     description: >-
-      When false, do not upload SARIF. The remaining results are listed and
-      fail the step. A private repository without Code Security uses this.
+      When false, upload neither SARIF nor the CodeQL database. The
+      remaining results are listed and fail the step. A private repository without Code Security uses this.
     required: false
     default: "true"
 
@@ -74,6 +74,7 @@ runs:
       uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         upload: never
+        upload-database: ${{ inputs.upload }}
         post-processed-sarif-path: ${{ github.workspace }}/.codeql-sarif
         wait-for-processing: false
 
@@ -83,6 +84,7 @@ runs:
       with:
         category: ${{ inputs.category }}
         upload: never
+        upload-database: ${{ inputs.upload }}
         post-processed-sarif-path: ${{ github.workspace }}/.codeql-sarif
         wait-for-processing: false
 
@@ -113,4 +115,4 @@ runs:
       shell: bash
       env:
         SARIF_DIR: ${{ github.workspace }}/.codeql-sarif
-      run: python3 "$GITHUB_ACTION_PATH/report_results.py"
+      run: python3 "$GITHUB_ACTION_PATH/../lib/report_sarif.py"

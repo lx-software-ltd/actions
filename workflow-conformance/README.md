@@ -18,6 +18,10 @@ Checks the caller's workflows.
 
 `alignment` is `warn` or `enforce`. It applies to three product checks: no direct `actions/setup-node` or `actions/setup-python`, quoted or not; `cdk-diff` and `cdk-deploy` name the same `plan-file` or the same inline `plan` when both are used, including a step that puts `name:` before `uses:`; and no `describe-stacks`. `warn` prints `::warning::` and does not fail. `enforce` makes those findings fail for this caller when `mode` is `enforce`. The default is `enforce`.
 
+## Pin upgrade: Checkov and Semgrep value blocks
+
+`security.yml` has an empty `# template:set` block at the end of the Checkov and Semgrep `with:` inputs. A pin bump has to add both blocks. Leave them empty to keep uploading. A private repository without GitHub Code Security sets `upload: "false"` in both and adds `fail-on-findings: "true"` to the Semgrep block.
+
 ## Pin upgrade: deploy role name
 
 `cdk-diff.yml`, `deploy-backend.yml`, `deploy-admin-web.yml`, and `deploy-public-www.yml` assume `GitHubActionsRole` when `DEPLOY_ROLE_NAME` is unset. Each of those files has a workflow `env` block whose `# template:set` is empty in the template. A product that assumes a different role sets one line inside that block:

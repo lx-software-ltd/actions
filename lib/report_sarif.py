@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""List CodeQL results left after the suppression filter, and fail on any.
+"""List SARIF results left after the suppression filter, and fail on any.
 
-Used when the caller turns the upload off. The message's first line is shown,
-not the matched source.
+Used when the caller gates on findings without an upload. The message's
+first line is shown, not the matched source. ``SARIF_DIR`` reads every
+``*.sarif`` in a directory. ``SARIF_FILE`` reads one file.
 """
 
 from __future__ import annotations
@@ -22,9 +23,9 @@ def _location(result: dict) -> str:
     return "?"
 
 
-def _rows(directory: Path) -> list[tuple[str, str, str]]:
+def _rows(paths: list[Path]) -> list[tuple[str, str, str]]:
     rows = []
-    for path in sorted(directory.glob("*.sarif")):
+    for path in paths:
         payload = json.loads(path.read_text(encoding="utf-8"))
         for run in payload.get("runs") or []:
             for result in run.get("results") or []:
@@ -35,12 +36,22 @@ def _rows(directory: Path) -> list[tuple[str, str, str]]:
 
 
 def main() -> int:
-    directory = Path(os.environ.get("SARIF_DIR", ""))
-    if not str(directory) or not directory.is_dir():
-        print("codeql: SARIF directory is missing", file=sys.stderr)
-        return 1
-    rows = _rows(directory)
-    lines = [f"{len(rows)} CodeQL results after suppressions. Upload is off."]
+    tool = os.environ.get("SARIF_TOOL", "CodeQL")
+    note = os.environ.get("SARIF_NOTE", "Upload is off.")
+    single = os.environ.get("SARIF_FILE", "")
+    if single:
+        if not Path(single).is_file():
+            print(f"{tool.lower()}: SARIF file is missing", file=sys.stderr)
+            return 1
+        paths = [Path(single)]
+    else:
+        directory = Path(os.environ.get("SARIF_DIR", ""))
+        if not str(directory) or not directory.is_dir():
+            print(f"{tool.lower()}: SARIF directory is missing", file=sys.stderr)
+            return 1
+        paths = sorted(directory.glob("*.sarif"))
+    rows = _rows(paths)
+    lines = [f"{len(rows)} {tool} results after suppressions. {note}"]
     if rows:
         lines += ["", "| Rule | Location | Message |", "| --- | --- | --- |"]
         lines += [

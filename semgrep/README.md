@@ -12,6 +12,7 @@ Every `run` step uses `shell: sh`. The calling job sets `container: semgrep/semg
 | `exclude-rules` | no | empty | Space-separated `--exclude-rule` values. |
 | `source` | no | `.` | Directory to scan. |
 | `upload` | no | `true` | `false` skips the SARIF upload. |
+| `fail-on-findings` | no | `false` | `true` lists the results left after suppressions in the log and the step summary, and fails when one remains. Use it with `upload: "false"` in a private repository without GitHub Code Security. Any other value fails. |
 | `category` | no | `semgrep` | SARIF category. |
 
 ## Permissions
